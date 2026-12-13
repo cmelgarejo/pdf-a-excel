@@ -6,9 +6,9 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-solucionar:  "No se pudo procesar el documento: api.procesar is not a function"
+de nuevo tenemos error de CORS, pero debe ser un error 500, fijate el logs de docker y soluciona
 
-[Contexto de captura]: La pantalla muestra la sección «Documento» con un documento existente («yerbu», archivo «YERBA KCL.pdf») y el botón «Procesar y descargar Excel». Al intentar procesarlo aparece el error «api.procesar is not a function». Revisá la integración con la API: la función `procesar` no está disponible en el objeto `api` o se está importando incorrectamente. Corregí la llamada para que el botón procese el documento y permita descargar el Excel sin mostrar el error.
+[Contexto de captura]: La pantalla de Documento muestra el error «No se pudo procesar el documento: Failed to fetch» al intentar procesar el archivo YERBA KCL.pdf. En la consola, el POST a `http://localhost:8001/documentos/1/procesar` devuelve 404 y también falla la política CORS porque `Access-Control-Allow-Credentials` está vacío, aunque la solicitud incluye credenciales. Revisá los logs de Docker para encontrar la causa del fallo y corregí la ruta o el error del backend, además de configurar CORS correctamente. El usuario indica que espera un error 500 y pide solucionar el problema.
 
 ## Mode
 
