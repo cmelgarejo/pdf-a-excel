@@ -121,12 +121,14 @@ def procesar(id: int, service: DocumentoService = Depends(get_service)):
         return StreamingResponse(
             salida,
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={"Content-Disposition": f'attachment; filename="{nombre_salida}"'},
+            headers={
+                "Content-Disposition": f'attachment; filename="{nombre_salida}"',
+            },
         )
     except HTTPException:
         raise
-    except Exception as error:
+    except Exception as exc:
         raise HTTPException(
             status_code=500,
-            detail=f"No se pudo procesar el documento: {error}",
-        ) from error
+            detail="Ocurrió un error al procesar el documento",
+        ) from exc
