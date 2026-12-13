@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-soluciona error CORS, aun existe entre localhost:8001 y el front localhost:5175
+tenemos aun el problema de "Access to fetch at 'http://localhost:8001/api/v1/documentos/' (redirected from 'http://localhost:8001/api/v1/documentos') from origin 'http://localhost:5175' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource." solucionemos
 
 ## Mode
 

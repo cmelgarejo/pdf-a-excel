@@ -8,6 +8,12 @@ services:
       # aunque el contenedor levantara bien.
       - "8001:8000"
     env_file: .env
+    environment:
+      # Permitir el origen del frontend local. `environment` prevalece sobre
+      # env_file, así que esta configuración también funciona si el .env local
+      # no declara estos valores.
+      MODO_DESARROLLO: "true"
+      CORS_ORIGENES: "http://localhost:5175,http://127.0.0.1:5175"
     depends_on:
       db:
         condition: service_healthy
