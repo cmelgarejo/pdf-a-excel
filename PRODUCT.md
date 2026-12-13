@@ -6,12 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-al guardar Documento falla el upload. Consola:
-
-Access to fetch at 'http://localhost:8001/api/v1/documentos/' (redirected from 'http://localhost:8001/api/v1/documentos') from origin 'http://localhost:5175' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
-POST http://localhost:8001/api/v1/documentos/ net::ERR_FAILED 500 (Internal Server Error)
-
-No arregles CORS. Revisá logs del API: TypeError nombre_archivo en Documento. Agregá Column nombre_archivo al modelo y trailing slash en frontend/src/api/documentoApi.js.
+ahora, el proyecto aun no tiene boton de procesar documento y generar salida excel, agregalo
 
 ## Mode
 
