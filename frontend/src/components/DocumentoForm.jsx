@@ -27,6 +27,13 @@ export default function DocumentoForm({ item, onGuardado, onCancelar }) {
     }
   }
 
+  function handleArchivoSeleccionado(e) {
+    const archivo = e.target.files?.[0]
+    if (archivo) {
+      setForm({ ...form, nombre_archivo: archivo.name })
+    }
+  }
+
   return (
     <form onSubmit={handleSubmit}>
       <div className="nx-card">
@@ -43,6 +50,15 @@ export default function DocumentoForm({ item, onGuardado, onCancelar }) {
           type="text"
           value={form.nombre}
           onChange={e => setForm({ ...form, nombre: e.target.value })}
+        />
+      </div>
+      <div className="nx-field">
+        <label htmlFor="archivo">Subir archivo</label>
+        <input
+          id="archivo"
+          type="file"
+          accept=".pdf,application/pdf"
+          onChange={handleArchivoSeleccionado}
         />
       </div>
       <div className="nx-field">

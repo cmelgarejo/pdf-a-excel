@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-quiero un sistema web para subir un archivo input PDF y haga un output excel/xlsx — backend python y front react, el sistema tiene que leer un pdf y detectar datos de entrada, una grilla; y el output un xlsx con los datos extraidos, l oque tiene que tener es mapeo de columnas de input <--> output y depsues boton de procesar y hacer el output. y dejar descargar el xls
+ahora, el documento debe tener un componente para subir archivos
 
 ## Mode
 
