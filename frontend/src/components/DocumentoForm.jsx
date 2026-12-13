@@ -1,13 +1,25 @@
 import { useState } from 'react'
 import * as api from '../api/documentoApi.js'
-
+import ArchivoUpload from './ArchivoUpload.jsx'
 
 export default function DocumentoForm({ item, onGuardado, onCancelar }) {
   const [form, setForm] = useState({ nombre: item?.nombre || '', nombre_archivo: item?.nombre_archivo || '' })
+  const [archivo, setArchivo] = useState(null)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState(null)
 
-
+  function handleArchivoSeleccionado(seleccionado) {
+    if (seleccionado && seleccionado.type !== 'application/pdf') {
+      setError('El archivo debe ser un PDF.')
+      setArchivo(null)
+      return
+    }
+    setError(null)
+    setArchivo(seleccionado)
+    if (seleccionado) {
+      setForm(actual => ({ ...actual, nombre_archivo: seleccionado.name }))
+    }
+  }
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -27,13 +39,6 @@ export default function DocumentoForm({ item, onGuardado, onCancelar }) {
     }
   }
 
-  function handleArchivoSeleccionado(e) {
-    const archivo = e.target.files?.[0]
-    if (archivo) {
-      setForm({ ...form, nombre_archivo: archivo.name })
-    }
-  }
-
   return (
     <form onSubmit={handleSubmit}>
       <div className="nx-card">
@@ -43,33 +48,31 @@ export default function DocumentoForm({ item, onGuardado, onCancelar }) {
         <div className="nx-card-body">
           {error && <div className="nx-error">{error}</div>}
 
-      <div className="nx-field">
-        <label htmlFor="nombre">nombre</label>
-        <input
-          id="nombre"
-          type="text"
-          value={form.nombre}
-          onChange={e => setForm({ ...form, nombre: e.target.value })}
-        />
-      </div>
-      <div className="nx-field">
-        <label htmlFor="archivo">Subir archivo</label>
-        <input
-          id="archivo"
-          type="file"
-          accept=".pdf,application/pdf"
-          onChange={handleArchivoSeleccionado}
-        />
-      </div>
-      <div className="nx-field">
-        <label htmlFor="nombre_archivo">nombre archivo</label>
-        <input
-          id="nombre_archivo"
-          type="text"
-          value={form.nombre_archivo}
-          onChange={e => setForm({ ...form, nombre_archivo: e.target.value })}
-        />
-      </div>
+          <div className="nx-field">
+            <label htmlFor="nombre">nombre</label>
+            <input
+              id="nombre"
+              type="text"
+              value={form.nombre}
+              onChange={e => setForm({ ...form, nombre: e.target.value })}
+            />
+          </div>
+
+          <ArchivoUpload
+            archivo={archivo}
+            onSeleccionar={handleArchivoSeleccionado}
+            deshabilitado={guardando}
+          />
+
+          <div className="nx-field">
+            <label htmlFor="nombre_archivo">nombre archivo</label>
+            <input
+              id="nombre_archivo"
+              type="text"
+              value={form.nombre_archivo}
+              onChange={e => setForm({ ...form, nombre_archivo: e.target.value })}
+            />
+          </div>
 
           <div className="nx-btnrow">
             <button type="submit" className="nx-btn primary" disabled={guardando}>
