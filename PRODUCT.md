@@ -6,9 +6,9 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-de nuevo tenemos error de CORS, pero debe ser un error 500, fijate el logs de docker y soluciona
+de nuevo tenemos error de CORS, pero debe ser un error 500 o similar , fijate el logs de docker y soluciona
 
-[Contexto de captura]: La pantalla de Documento muestra el error «No se pudo procesar el documento: Failed to fetch» al intentar procesar el archivo YERBA KCL.pdf. En la consola, el POST a `http://localhost:8001/documentos/1/procesar` devuelve 404 y también falla la política CORS porque `Access-Control-Allow-Credentials` está vacío, aunque la solicitud incluye credenciales. Revisá los logs de Docker para encontrar la causa del fallo y corregí la ruta o el error del backend, además de configurar CORS correctamente. El usuario indica que espera un error 500 y pide solucionar el problema.
+[Contexto de captura]: La pantalla muestra la sección “Documento” con un archivo listado y el botón “Procesar y descargar Excel”. Al procesarlo, aparece el aviso “No se pudo procesar el documento: Failed to fetch”. La consola indica un POST a `http://localhost:8001/documentos/1/procesar` bloqueado por CORS porque `Access-Control-Allow-Credentials` está vacío; también muestra un 404. Revisá los logs de Docker para encontrar la causa del error del servidor y corregí la ruta o la configuración CORS para que la solicitud funcione.
 
 ## Mode
 

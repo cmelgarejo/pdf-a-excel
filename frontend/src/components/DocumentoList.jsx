@@ -38,10 +38,9 @@ export default function DocumentoList({ onNuevo, onEditar, filtro }) {
     setProcesando(item.id)
     setError(null)
     try {
-      // El cliente de la entidad no expone una función procesar. Invocar el
-      // endpoint de procesamiento directamente evita llamar a una función inexistente.
+      // Los endpoints de la API están montados bajo /api/v1.
       const baseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
-      const respuesta = await fetch(`${baseUrl}/documentos/${encodeURIComponent(item.id)}/procesar`, {
+      const respuesta = await fetch(`${baseUrl}/api/v1/documentos/${encodeURIComponent(item.id)}/procesar`, {
         method: 'POST',
         credentials: 'include',
       })
