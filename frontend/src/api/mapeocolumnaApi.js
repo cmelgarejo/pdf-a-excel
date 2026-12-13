@@ -1,7 +1,7 @@
 import { headersAuth, borrarToken } from './sesion'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
-const BASE = '/api/v1/mapeocolumnas'
+const BASE = '/api/v1/mapeocolumnas/'
 
 /**
  * Cliente de API para MapeoColumna. Las rutas de acá NO se adivinaron —
@@ -72,7 +72,7 @@ export async function listar(filtros) {
 }
 
 export async function obtener(id) {
-  const res = await fetch(`${API_URL}${BASE}/${id}`, { headers: { ...headersAuth() } })
+  const res = await fetch(`${API_URL}${BASE}${id}`, { headers: { ...headersAuth() } })
   verificarSesion(res)
   if (!res.ok) throw new Error(await motivoDelError(res, 'No se pudo obtener el registro'))
   return res.json()
@@ -90,7 +90,7 @@ export async function crear(data) {
 }
 
 export async function actualizar(id, data) {
-  const res = await fetch(`${API_URL}${BASE}/${id}`, {
+  const res = await fetch(`${API_URL}${BASE}${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...headersAuth() },
     body: JSON.stringify(data),
@@ -101,7 +101,7 @@ export async function actualizar(id, data) {
 }
 
 export async function eliminar(id) {
-  const res = await fetch(`${API_URL}${BASE}/${id}`, {
+  const res = await fetch(`${API_URL}${BASE}${id}`, {
     method: 'DELETE',
     headers: { ...headersAuth() },
   })
