@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-soluciona
+soluciona error de CORS
 
 ## Mode
 
