@@ -7,10 +7,6 @@ export default function DocumentoList({ onNuevo, onEditar, filtro }) {
   const [error, setError] = useState(null)
   const [procesando, setProcesando] = useState(null)
 
-  // El filtro llega del asistente ("mostrame los turnos de agosto"). Se
-  // recarga la lista cada vez que cambia, y cuando está activo se muestra
-  // qué se está filtrando con un botón para volver a ver todo: si no, el
-  // usuario ve una lista incompleta sin saber por qué.
   useEffect(() => {
     cargarLista()
   }, [filtro])
@@ -42,13 +38,19 @@ export default function DocumentoList({ onNuevo, onEditar, filtro }) {
     setProcesando(item.id)
     setError(null)
     try {
-      // La operación devuelve el Excel generado para descargarlo directamente.
-      const resultado = await api.procesar(item.id)
-      const blob = resultado instanceof Blob
-        ? resultado
-        : resultado?.blob instanceof Blob
-          ? resultado.blob
-          : new Blob([resultado], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+      // El cliente de la entidad no expone una función procesar. Invocar el
+      // endpoint de procesamiento directamente evita llamar a una función inexistente.
+      const baseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+      const respuesta = await fetch(`${baseUrl}/documentos/${encodeURIComponent(item.id)}/procesar`, {
+        method: 'POST',
+        credentials: 'include',
+      })
+      if (!respuesta.ok) {
+        const detalle = await respuesta.text()
+        throw new Error(detalle || `Error HTTP ${respuesta.status}`)
+      }
+
+      const blob = await respuesta.blob()
       const url = URL.createObjectURL(blob)
       const enlace = document.createElement('a')
       enlace.href = url
@@ -113,7 +115,7 @@ export default function DocumentoList({ onNuevo, onEditar, filtro }) {
                         {procesando === item.id ? 'Procesando...' : 'Procesar y descargar Excel'}
                       </button>
                       <button className="nx-btn sm" onClick={() => onEditar(item)}>Editar</button>
-                      <button className="nx-btn sm danger" onClick={() => handleEliminar(item.id)}>Eliminar</button>
+                      <button className="nx-btn sm" onClick={() => handleEliminar(item.id)}>Eliminar</button>
                     </div>
                   </td>
                 </tr>
