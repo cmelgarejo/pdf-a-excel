@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-ahora, el documento debe tener un componente para subir archivos
+soluciona
 
 ## Mode
 
