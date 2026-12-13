@@ -6,7 +6,10 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-saca el subtext de la pagina que pone "Sistema generado por Nuxflow"
+aun seguimos con el error CORS, porfa solucionar!
+```
+Access to fetch at 'http://localhost:8001/api/v1/documentos/' (redirected from 'http://localhost:8001/api/v1/documentos') from origin 'http://localhost:5175' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+documentoApi.js:82  POST http://localhost:8001/api/v1/documentos/ net::ERR_FAILED 500 (Internal Server Error)`
 
 ## Mode
 
