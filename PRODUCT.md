@@ -6,9 +6,13 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-POST /api/v1/documentos/{id}/procesar da 404.
-Agregá ese endpoint en el router de Documento (el FE ya lo llama).
-El handler debe leer el archivo del documento y devolver el Excel.
+ahora dice:
+
+```
+Access to fetch at 'http://localhost:8001/api/v1/documentos/1/procesar' from origin 'http://localhost:5175' has been blocked by CORS policy: The value of the 'Access-Control-Allow-Credentials' header in the response is '' which must be 'true' when the request's credentials mode is 'include'.
+DocumentoList.jsx:43  POST http://localhost:8001/api/v1/documentos/1/procesar net::ERR_FAILED 401 (Unauthorized)
+```
+ayuda solucionar
 
 ## Mode
 

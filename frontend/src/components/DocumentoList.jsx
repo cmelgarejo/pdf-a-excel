@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import * as api from '../api/documentoApi.js'
+import { headersAuth } from '../api/sesion'
 
 export default function DocumentoList({ onNuevo, onEditar, filtro }) {
   const [items, setItems] = useState([])
@@ -43,7 +44,7 @@ export default function DocumentoList({ onNuevo, onEditar, filtro }) {
       const respuesta = await fetch(`${baseUrl}/api/v1/documentos/${encodeURIComponent(item.id)}/procesar`, {
         method: 'POST',
         credentials: 'include',
-      })
+       headers: { ...headersAuth() },})
       if (!respuesta.ok) {
         const detalle = await respuesta.text()
         throw new Error(detalle || `Error HTTP ${respuesta.status}`)
