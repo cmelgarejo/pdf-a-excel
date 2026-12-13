@@ -6,9 +6,9 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-esto es, aun no encuentra el archivo: api-1       | INFO:     192.168.65.1:21629 - "POST /api/v1/documentos/1/procesar HTTP/1.1" 404 Not Found
-```
-podes solucionar?
+POST /api/v1/documentos/{id}/procesar da 404.
+Agregá ese endpoint en el router de Documento (el FE ya lo llama).
+El handler debe leer el archivo del documento y devolver el Excel.
 
 ## Mode
 
