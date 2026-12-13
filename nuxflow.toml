@@ -1,0 +1,18 @@
+# Configuración de fábrica Nuxflow
+
+[skills]
+pstack = "skills/pstack/SKILL.md"
+impeccable = "skills/impeccable/SKILL.md"
+caveman = "skills/caveman/SKILL.md"
+
+[phase_skills]
+explore = ["pstack"]
+plan = ["pstack"]
+design = ["impeccable"]
+implement = ["caveman", "impeccable"]
+verify = ["pstack"]
+review = ["pstack"]
+document = []
+
+[workflows]
+fabrica = ["explore", "plan", "design", "implement", "verify", "review", "document"]

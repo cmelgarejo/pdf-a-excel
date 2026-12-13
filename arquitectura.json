@@ -1,0 +1,33 @@
+{
+  "id": "aea2000b-c8eb-4292-9075-6fbd535da763",
+  "nombre_proyecto": "pdf-a-excel",
+  "stack": "fastapi-enterprise",
+  "entidades": [
+    {
+      "nombre": "Documento",
+      "campos": [
+        "nombre",
+        "activo",
+        "creado_en",
+        "actualizado_en",
+        "nombre_archivo"
+      ],
+      "archivo_principal": "app/models/documento.py"
+    },
+    {
+      "nombre": "MapeoColumna",
+      "campos": [
+        "nombre",
+        "columna_entrada",
+        "columna_salida"
+      ],
+      "archivo_principal": "app/models/mapeocolumna.py"
+    }
+  ],
+  "creado_en": "2026-12-13T17:34:28.754503",
+  "actualizado_en": "2026-12-13T17:34:28.756689",
+  "token_asistente": "LDuSHGiVfHRfTbsKFNe_nW-YI7dpP_eh",
+  "iteracion": 1,
+  "run_id": "d8529f10f715c4ee",
+  "tree_sha256": "d09a9ef77dd29c9b0029efad5004c80d1d46e90d8522c6ba45850f9c1279ddbd"
+}

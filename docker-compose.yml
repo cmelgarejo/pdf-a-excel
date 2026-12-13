@@ -1,0 +1,63 @@
+services:
+  api:
+    build: .
+    ports:
+      # El puerto de ADENTRO del contenedor lo declara cada generador:
+      # uvicorn escucha en 8000, Express en 3000, Spring en 8080. Cuando estaba
+      # fijo en 8000, cualquier stack que no fuera FastAPI quedaba inaccesible
+      # aunque el contenedor levantara bien.
+      - "8001:8000"
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+        # El api NO se cae si la base no está en este compose: cuando se usa
+        # una base externa el servicio 'db' no se levanta, y una dependencia
+        # obligatoria impediría arrancar.
+        required: false
+    restart: unless-stopped
+
+  db:
+    image: postgres:15-alpine
+    # Este Postgres viene incluido para que el sistema funcione recién
+    # generado, sin configurar nada.
+    #
+    # Si el cliente ya tiene su propio servidor de base: pone su DATABASE_URL
+    # en el .env y arranca con
+    #
+    #     docker compose up -d --scale db=0
+    #
+    # así no se levanta un Postgres que nadie va a usar. El 'required: false'
+    # de arriba es lo que permite que el api arranque igual sin él.
+    environment:
+      POSTGRES_DB: aea2000b_c8eb_4292_9075_6fbd535da763
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5175:5174"
+    environment:
+      - VITE_API_URL=http://localhost:8001
+      # FASE 13b: a qué Nuxflow le consulta el asistente de este sistema.
+      # Vite sólo expone al navegador las variables con prefijo VITE_.
+      - VITE_NUXFLOW_URL=${NUXFLOW_URL:-http://localhost:8000}
+      - VITE_NUXFLOW_TOKEN=${NUXFLOW_TOKEN:-}
+    env_file: .env
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:
