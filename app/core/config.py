@@ -24,7 +24,9 @@ class Settings(BaseSettings):
     ADMIN_PASSWORD: str = ""
 
     MODO_DESARROLLO: bool = True
-    CORS_ORIGENES: str = ""
+    # Origen del Vite local. Se conserva la posibilidad de configurar varios
+    # orígenes mediante CORS_ORIGENES en el entorno.
+    CORS_ORIGENES: str = "http://localhost:5175"
 
     class Config:
         env_file = ".env"
@@ -33,8 +35,8 @@ class Settings(BaseSettings):
 
 settings = Settings()
 
-# El SECRET_KEY no tiene valor por defecto a propósito. Cuando lo tenía, el
-# sistema arrancaba igual con la clave de ejemplo y nadie se enteraba: los
+# El SECRET_KEY no tiene valor por defecto a propósito. Cuando lo tenía,
+# el sistema arrancaba igual con la clave de ejemplo y nadie se enteraba: los
 # tokens quedaban firmados con una clave que está en el repositorio y que
 # cualquiera puede copiar para fabricarse un token válido.
 #

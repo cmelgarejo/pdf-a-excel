@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-ahora, el documento debe tener un componente para subir archivos
+soluciona error CORS, aun existe entre localhost:8001 y el front localhost:5175
 
 ## Mode
 
