@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-soluciona error de CORS
+saca el subtext de la pagina que pone "Sistema generado por Nuxflow"
 
 ## Mode
 
