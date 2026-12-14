@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-analiza el log de docker de api y haz solucion de issue
+observa el log de docker de nuevo al trtar de editar un mapeo da error
 
 ## Mode
 

@@ -23,10 +23,14 @@ router = APIRouter(
 
 
 def asegurar_columna_numero_grilla(db: Session) -> None:
-    """Sincroniza el esquema existente con el campo definido en la arquitectura."""
+    """Sincroniza el esquema existente con los campos usados por el modelo."""
     db.execute(text(
         "ALTER TABLE mapeocolumnas "
         "ADD COLUMN IF NOT EXISTS numero_grilla INTEGER"
+    ))
+    db.execute(text(
+        "ALTER TABLE mapeocolumnas "
+        "ADD COLUMN IF NOT EXISTS indice_grilla_pdf INTEGER"
     ))
     db.commit()
 
@@ -44,7 +48,7 @@ def get_all(
     ),
     db: Session = Depends(get_db),
 ):
-    """Lista los registros, creando el campo faltante en bases ya existentes."""
+    """Lista los registros, creando campos faltantes en bases ya existentes."""
     asegurar_columna_numero_grilla(db)
     resultado = db.execute(text(
         "SELECT id, nombre, columna_entrada, columna_salida, numero_grilla "
