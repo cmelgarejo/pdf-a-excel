@@ -6,7 +6,9 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-la app aun no sube correctamente los pdf, puedes revisar la implementacion?
+Revisá el flujo POST /documentos/{id}/procesar: debe leer el PDF desde la ruta en nombre_archivo (UPLOAD_DIR /app/uploads).
+Si hay mismatch de rutas o 404, arreglalo en documento_router y pdf_service.
+Verificá con el archivo de71c28d… en uploads.
 
 ## Mode
 
