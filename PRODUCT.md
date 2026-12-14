@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-cambio: la edicion no es el problema, es el procesamiento de los mapeos definidos, no se estan cumpliendo.
+fijate el excel adjunto, ahora necesito que el mapeo sea correcto, pone bien la columna pero no trae los datos de la columna original
 
 ## Mode
 

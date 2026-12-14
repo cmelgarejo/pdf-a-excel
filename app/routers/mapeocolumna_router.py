@@ -32,6 +32,10 @@ def asegurar_columna_numero_grilla(db: Session) -> None:
         "ALTER TABLE mapeocolumnas "
         "ADD COLUMN IF NOT EXISTS indice_grilla_pdf INTEGER"
     ))
+    db.execute(text(
+        "ALTER TABLE mapeocolumnas "
+        "ADD COLUMN IF NOT EXISTS activo BOOLEAN DEFAULT TRUE"
+    ))
     db.commit()
 
 
@@ -50,9 +54,16 @@ def get_all(
 ):
     """Lista los registros, creando campos faltantes en bases ya existentes."""
     asegurar_columna_numero_grilla(db)
+    if filtros:
+        try:
+            parsed = json.loads(filtros)
+            if not isinstance(parsed, list):
+                parsed = None
+        except (TypeError, json.JSONDecodeError):
+            parsed = None
     resultado = db.execute(text(
         "SELECT id, nombre, columna_entrada, columna_salida, numero_grilla, "
-        "indice_grilla_pdf FROM mapeocolumnas ORDER BY id"
+        "indice_grilla_pdf, activo FROM mapeocolumnas ORDER BY id"
     ))
     return [dict(fila._mapping) for fila in resultado]
 

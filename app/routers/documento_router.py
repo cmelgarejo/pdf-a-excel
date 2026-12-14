@@ -1,21 +1,22 @@
 from pathlib import Path
 import json
-import os
 import shutil
 import uuid
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query, HTTPException, UploadFile, File, Form
-from fastapi.responses import FileResponse, StreamingResponse
-from sqlalchemy import text
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.dependencias import usuario_actual
 from app.database import get_db
+from app.models.mapeocolumna import MapeoColumna
 from app.repositories.documento_repository import DocumentoRepository
+from app.repositories.mapeocolumna_repository import MapeoColumnaRepository
 from app.schemas.documento import DocumentoCreate, DocumentoUpdate, DocumentoResponse
 from app.services.documento_service import DocumentoService
+from app.services.mapeocolumna_service import MapeoColumnaService
 from app.services.pdf_service import PDFService
 
 router = APIRouter(
@@ -142,43 +143,18 @@ def descargar_archivo(id: int, service: DocumentoService = Depends(get_service))
 @router.post("/{id}/procesar")
 def procesar_documento(
     id: int,
-    db: Session = Depends(get_db),
     service: DocumentoService = Depends(get_service),
+    db: Session = Depends(get_db),
 ):
     documento = service.get_by_id(id)
-    ruta_pdf = ruta_archivo_documento(documento.nombre_archivo)
-    if ruta_pdf.suffix.lower() != ".pdf":
-        raise HTTPException(status_code=400, detail="El documento debe ser un archivo PDF")
+    ruta_origen = ruta_archivo_documento(documento.nombre_archivo)
+    if ruta_origen.suffix.lower() != ".pdf":
+        raise HTTPException(status_code=400, detail="Solo se pueden procesar documentos PDF")
 
-    # El mapeo define qué grilla del PDF se debe procesar. Se consultan ambos
-    # nombres de campo para compatibilidad con mapeos guardados anteriormente.
+    mapeos = MapeoColumnaService(MapeoColumnaRepository(db)).get_mapeos_activos()
+    ruta_salida = ruta_origen.with_name(f"{ruta_origen.stem}_procesado.xlsx")
     try:
-        mapeo = db.execute(text(
-            "SELECT indice_grilla_pdf, numero_grilla "
-            "FROM mapeocolumnas ORDER BY id LIMIT 1"
-        )).mappings().first()
-    except Exception:
-        db.rollback()
-        raise HTTPException(status_code=500, detail="No se pudo obtener el mapeo de columnas")
-
-    indice_grilla_pdf = None
-    if mapeo:
-        indice_grilla_pdf = mapeo.get("indice_grilla_pdf")
-        if indice_grilla_pdf is None:
-            indice_grilla_pdf = mapeo.get("numero_grilla")
-
-    ruta_xlsx = ruta_pdf.with_suffix(".xlsx")
-    try:
-        PDFService.convertir_a_xlsx(
-            ruta_pdf,
-            ruta_xlsx,
-            indice_grilla_pdf=indice_grilla_pdf,
-        )
+        PDFService.convertir_a_xlsx(ruta_origen, ruta_salida, mapeos=mapeos)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
-
-    return FileResponse(
-        ruta_xlsx,
-        media_type=MIME_XLSX,
-        filename=ruta_xlsx.name,
-    )
+    return FileResponse(ruta_salida, filename=ruta_salida.name, media_type=MIME_XLSX)
