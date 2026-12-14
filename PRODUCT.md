@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-logs de docker api muestra errores, mira y soluciona
+logs de docker muestra errores, mirá y soluciona
 
 ## Mode
 
