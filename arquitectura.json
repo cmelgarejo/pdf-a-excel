@@ -27,9 +27,9 @@
   "creado_en": "2026-12-13T17:34:28.754503",
   "actualizado_en": "2026-12-13T17:34:28.756689",
   "token_asistente": "LDuSHGiVfHRfTbsKFNe_nW-YI7dpP_eh",
-  "iteracion": 37,
-  "run_id": "322260711712e831",
-  "tree_sha256": "190c2df76c583910081c975742de4f23628528b7fec2565180c798d4c30ce3b0",
-  "parent_tree_sha256": "b3e0b80451672cd40a4dd60b51596a1b233e4772fd34e2872c94fcddf094f4c6",
+  "iteracion": 38,
+  "run_id": "d0858332005584d8",
+  "tree_sha256": "0be41ee19625fe5dc72814f9d955cd953e5f55acf4cbffb2cdf12a3da9eef279",
+  "parent_tree_sha256": "f0acef1746a94fad75079d1922bcefd82b7d17f158c8e0c33a34860051b433bc",
   "nombre_api": "api.procesar"
 }

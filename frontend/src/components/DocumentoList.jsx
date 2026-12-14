@@ -43,8 +43,8 @@ export default function DocumentoList({ onNuevo, onEditar, filtro }) {
       const baseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
       const respuesta = await fetch(`${baseUrl}/api/v1/documentos/${encodeURIComponent(item.id)}/procesar`, {
         method: 'POST',
-        credentials: 'include',
-       headers: { ...headersAuth() },})
+        headers: { ...headersAuth() },
+      })
       if (!respuesta.ok) {
         const detalle = await respuesta.text()
         throw new Error(detalle || `Error HTTP ${respuesta.status}`)

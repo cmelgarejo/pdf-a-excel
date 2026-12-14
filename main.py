@@ -30,7 +30,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=_origenes,
     allow_origin_regex=_regex,
-    allow_credentials=False,
+    allow_credentials=settings.MODO_DESARROLLO,
     allow_methods=["*"],
     allow_headers=["*"],
 )
