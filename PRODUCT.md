@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-seguro? el docker compose deberia tener donde se guarda
+debes hacer un buen sistema para guardar los pdf y excel que el sistema debe persistir
 
 ## Mode
 
