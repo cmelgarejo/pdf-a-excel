@@ -4,6 +4,15 @@ import pdfplumber
 from openpyxl import Workbook
 
 
+def _sanitizar_texto_excel(valor: str) -> str:
+    """Elimina caracteres de control que Excel no admite en celdas."""
+    return "".join(
+        caracter
+        for caracter in valor
+        if caracter in "\t\n\r" or ord(caracter) >= 32
+    )
+
+
 class PDFService:
     """Extracción de tablas de PDF y generación de archivos Excel."""
 
@@ -21,7 +30,12 @@ class PDFService:
             for pagina in pdf.pages:
                 for tabla in pagina.extract_tables() or []:
                     for fila in tabla:
-                        hoja.append(["" if valor is None else valor for valor in fila])
+                        hoja.append([
+                            _sanitizar_texto_excel(valor)
+                            if isinstance(valor, str)
+                            else ("" if valor is None else valor)
+                            for valor in fila
+                        ])
                         filas_escritas += 1
                     # Separa las tablas de distintas páginas/tablas en la hoja.
                     if tabla:

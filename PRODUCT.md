@@ -6,13 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-excelente, pero ahora tenemos un problema al hacer click en "procesar y descargar excel":
-
-```
-No se pudo procesar el documento: {"detail":"No se pudo convertir el PDF: Can\u0000dad cannot be used in worksheets."}
-```
-
-eso, soluciona
+Error openpyxl «cannot be used in worksheets» al procesar PDF. Editá SOLO app/services/pdf_service.py: sanitizar strings (quitar chr de control, especialmente \x00) antes de escribir celdas en convertir_a_xlsx. Restaurá POST /procesar para usar PDFService.convertir_a_xlsx + StreamingResponse como antes; no uses convertir_pdf_a_excel ni monkeypatch de Cell.check_string.
 
 ## Mode
 
