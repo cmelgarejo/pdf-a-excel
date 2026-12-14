@@ -2,7 +2,6 @@ import json
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.dependencias import usuario_actual
@@ -32,17 +31,16 @@ def get_all(
         None,
         description='Filtros en JSON: [{"campo":"debe","op":">","valor":1000}]',
     ),
-    db: Session = Depends(get_db),
+    service: MapeoColumnaService = Depends(get_service),
 ):
-    """Lista los registros usando únicamente las columnas presentes en la tabla."""
-    # La columna indice_grilla_pdf no existe en la base de datos. Evitar el
-    # SELECT * implícito de SQLAlchemy: seleccionamos explícitamente los campos
-    # persistidos definidos para MapeoColumna.
-    resultado = db.execute(text(
-        "SELECT id, nombre, columna_entrada, columna_salida, numero_grilla "
-        "FROM mapeocolumnas ORDER BY id"
-    ))
-    return [dict(fila._mapping) for fila in resultado]
+    """Lista los registros activos (opcionalmente filtrados)."""
+    filtros_parsed = None
+    if filtros:
+        try:
+            filtros_parsed = json.loads(filtros)
+        except json.JSONDecodeError:
+            filtros_parsed = None
+    return service.get_all(filtros_parsed)
 
 
 @router.get("/{id}", response_model=MapeoColumnaResponse)
