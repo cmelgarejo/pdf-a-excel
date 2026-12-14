@@ -1,5 +1,9 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime
+import re
+import unicodedata
+
+from sqlalchemy import Boolean, Column, DateTime, Integer, String
 from sqlalchemy.sql import func
+
 from app.database import Base
 
 
@@ -23,136 +27,147 @@ def _campo(mapeo, nombre, predeterminado=None):
     return getattr(mapeo, nombre, predeterminado)
 
 
+def _normalizar(valor):
+    texto = unicodedata.normalize("NFKD", str(valor or ""))
+    texto = "".join(c for c in texto if not unicodedata.combining(c))
+    return " ".join(re.findall(r"[a-z0-9]+", texto.casefold()))
+
+
 def _indice_columna(valor):
-    """Interpreta un índice 1-based o una letra de columna Excel."""
+    """Devuelve índice cero-based para un número 1-based o una referencia Excel."""
     if isinstance(valor, bool) or valor is None:
         return None
     texto = str(valor).strip()
     if texto.isdigit():
-        indice = int(texto) - 1
-        return indice if indice >= 0 else None
-    texto = texto.upper()
-    if not texto or not texto.isalpha():
+        numero = int(texto)
+        return numero - 1 if numero > 0 else None
+    if not re.fullmatch(r"[A-Za-z]{1,3}", texto):
         return None
-    indice = 0
-    for caracter in texto:
-        indice = indice * 26 + ord(caracter) - ord("A") + 1
-    return indice - 1
+    numero = 0
+    for caracter in texto.upper():
+        numero = numero * 26 + ord(caracter) - ord("A") + 1
+    return numero - 1
 
 
 def _esta_activo(mapeo):
     activo = _campo(mapeo, "activo", True)
     if isinstance(activo, str):
-        return activo.strip().lower() not in {"false", "0", "no", "inactivo", ""}
+        return activo.strip().casefold() not in {"false", "0", "no", "inactivo", ""}
     return activo is not False and activo != 0
 
 
-def aplicar_mapeos_a_grillas(grillas, mapeos):
-    """Copia los valores de las columnas de origen a sus columnas de salida.
+def _indice_grilla(mapeo):
+    """indice_grilla_pdf es cero-based; numero_grilla es 1-based."""
+    indice = _campo(mapeo, "indice_grilla_pdf")
+    numero = _campo(mapeo, "numero_grilla")
+    try:
+        if indice is not None:
+            return int(indice)
+        if numero is not None:
+            return int(numero) - 1
+    except (TypeError, ValueError):
+        return None
+    return None
 
-    Las filas extraídas suelen ser listas, con la primera fila como encabezado.
-    ``columna_entrada`` puede identificar el encabezado, un índice 1-based o
-    una letra Excel. Se conservan todas las columnas originales y se añade o
-    actualiza la clave indicada por ``columna_salida`` con el dato de origen.
-    """
-    reglas = [
-        mapeo for mapeo in (mapeos or [])
-        if _esta_activo(mapeo)
-        and _campo(mapeo, "columna_entrada") is not None
-        and _campo(mapeo, "columna_salida") is not None
-        and str(_campo(mapeo, "columna_salida")).strip()
-    ]
 
-    resultado = []
-    for numero_grilla, filas in enumerate(grillas or [], start=1):
-        filas = list(filas or [])
-        reglas_grilla = []
-        for mapeo in reglas:
-            numero = _campo(mapeo, "numero_grilla")
-            indice_grilla = _campo(mapeo, "indice_grilla_pdf")
-            coincide_numero = numero is None or numero == numero_grilla
-            coincide_indice = (
-                indice_grilla is None
-                or indice_grilla == numero_grilla
-                or indice_grilla == numero_grilla - 1
+def _fila_texto(fila):
+    return ["" if celda is None else str(celda).strip() for celda in (fila or [])]
+
+
+def _encabezado_para(filas, reglas):
+    """Busca en el inicio de la grilla un encabezado desplazado o partido en filas."""
+    objetivos = [_normalizar(_campo(regla, "columna_entrada")) for regla in reglas]
+    objetivos = [objetivo for objetivo in objetivos if objetivo]
+    if not filas:
+        return 0, []
+
+    mejor = None
+    limite = min(len(filas), 40)
+    for inicio in range(limite):
+        partes = []
+        for fin in range(inicio, min(limite, inicio + 4)):
+            partes.append(_fila_texto(filas[fin]))
+            ancho = max((len(parte) for parte in partes), default=0)
+            encabezados = []
+            for columna in range(ancho):
+                valores = []
+                for parte in partes:
+                    valor = parte[columna] if columna < len(parte) else ""
+                    if valor and valor not in valores:
+                        valores.append(valor)
+                encabezados.append(" ".join(valores).strip())
+            normalizados = [_normalizar(valor) for valor in encabezados]
+            coincidencias = sum(
+                any(encabezado == objetivo or objetivo in encabezado for encabezado in normalizados)
+                for objetivo in objetivos
             )
-            if numero is None and indice_grilla is None:
-                reglas_grilla.append(mapeo)
-            elif ((numero is not None and coincide_numero)
-                  or (indice_grilla is not None and coincide_indice)):
-                reglas_grilla.append(mapeo)
+            # Favorecer coincidencias, luego el encabezado más temprano y el más corto.
+            candidato = (coincidencias, -inicio, -(fin - inicio), fin + 1, encabezados)
+            if mejor is None or candidato[:3] > mejor[:3]:
+                mejor = candidato
 
-        if not filas:
-            resultado.append([])
-            continue
+    if mejor is None or mejor[0] == 0:
+        return 0, _fila_texto(filas[0])
+    return mejor[3], mejor[4]
 
-        primera_fila = filas[0]
-        if isinstance(primera_fila, dict):
-            encabezados = list(primera_fila.keys())
-            encabezado_salida = dict(primera_fila)
-        else:
-            encabezados = list(primera_fila or [])
-            encabezado_salida = {
-                encabezado: encabezado
-                for encabezado in encabezados
-                if encabezado is not None
-            }
 
+def _resolver_columna(entrada, encabezados):
+    """Resuelve por nombre normalizado antes de considerar una referencia posicional."""
+    objetivo = _normalizar(entrada)
+    normalizados = [_normalizar(encabezado) for encabezado in encabezados]
+    if objetivo:
+        for indice, encabezado in enumerate(normalizados):
+            if encabezado == objetivo:
+                return indice
+        coincidencias = [
+            indice for indice, encabezado in enumerate(normalizados)
+            if encabezado and (objetivo in encabezado or encabezado in objetivo)
+        ]
+        if len(coincidencias) == 1:
+            return coincidencias[0]
+
+    indice = _indice_columna(entrada)
+    if indice is not None and (not encabezados or indice < len(encabezados)):
+        return indice
+    return None
+
+
+def aplicar_mapeos_a_grillas(grillas, mapeos):
+    """Aplica cada mapeo solo a su grilla y conserva los valores de sus filas."""
+    grillas = grillas or []
+    reglas = [mapeo for mapeo in (mapeos or []) if _esta_activo(mapeo)]
+    if not reglas:
+        return grillas
+
+    por_grilla = {}
+    for regla in reglas:
+        indice = _indice_grilla(regla)
+        if indice is None:
+            # Los mapeos legacy sin índice conservan el comportamiento de la primera grilla.
+            indice = 0
+        if 0 <= indice < len(grillas):
+            por_grilla.setdefault(indice, []).append(regla)
+
+    salida = []
+    for indice, reglas_grilla in por_grilla.items():
+        filas = grillas[indice] or []
+        inicio_datos, encabezados = _encabezado_para(filas, reglas_grilla)
         columnas = []
-        for mapeo in reglas_grilla:
-            entrada = _campo(mapeo, "columna_entrada")
-            salida = str(_campo(mapeo, "columna_salida")).strip()
-            if isinstance(entrada, str) and entrada in encabezados:
-                indice = encabezados.index(entrada)
-                clave_entrada = encabezados[indice]
-            else:
-                indice = _indice_columna(entrada)
-                clave_entrada = encabezados[indice] if (
-                    indice is not None and indice < len(encabezados)
-                ) else None
-            if indice is not None and indice >= 0:
-                columnas.append((indice, clave_entrada, salida))
-                if clave_entrada is not None:
-                    encabezado_salida[salida] = encabezado_salida.get(
-                        clave_entrada, clave_entrada
-                    )
-                else:
-                    encabezado_salida[salida] = salida
+        for regla in reglas_grilla:
+            columna = _resolver_columna(_campo(regla, "columna_entrada"), encabezados)
+            if columna is not None:
+                columnas.append((columna, str(_campo(regla, "columna_salida") or "").strip()))
 
-        filas_mapeadas = [encabezado_salida]
-        for fila in filas[1:]:
-            if isinstance(fila, dict):
-                fila_mapeada = dict(fila)
-            else:
-                fila = list(fila or [])
-                fila_mapeada = {
-                    encabezados[indice]: fila[indice]
-                    for indice in range(min(len(encabezados), len(fila)))
-                    if encabezados[indice] is not None
-                }
+        if not columnas:
+            continue
+        tabla = [[nombre for _, nombre in columnas]]
+        for fila in filas[inicio_datos:]:
+            celdas = _fila_texto(fila)
+            if not any(celdas):
+                continue
+            tabla.append([celdas[columna] if columna < len(celdas) else "" for columna, _ in columnas])
+        salida.append(tabla)
 
-            for indice, clave_entrada, salida in columnas:
-                if isinstance(fila, dict):
-                    if clave_entrada is not None and clave_entrada in fila:
-                        valor = fila[clave_entrada]
-                    elif str(_campo(
-                        next((m for m in reglas_grilla
-                              if str(_campo(m, "columna_salida")).strip() == salida), {}),
-                        "columna_entrada", ""
-                    )) in fila:
-                        entrada_clave = str(_campo(
-                            next((m for m in reglas_grilla
-                                  if str(_campo(m, "columna_salida")).strip() == salida), {}),
-                            "columna_entrada", ""
-                        ))
-                        valor = fila[entrada_clave]
-                    else:
-                        valor = fila.get(clave_entrada) if clave_entrada is not None else None
-                else:
-                    valor = fila[indice] if indice < len(fila) else None
-                fila_mapeada[salida] = valor
-
-            filas_mapeadas.append(fila_mapeada)
-        resultado.append(filas_mapeadas)
-
-    return resultado
+    # No sustituir silenciosamente el documento por una salida vacía si ninguna regla
+    # pudo vincularse con una grilla/columna.
+    return salida if salida else grillas

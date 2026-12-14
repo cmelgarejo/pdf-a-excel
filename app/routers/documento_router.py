@@ -33,6 +33,10 @@ def get_service(db: Session = Depends(get_db)):
     return DocumentoService(DocumentoRepository(db))
 
 
+def get_mapeo_service(db: Session = Depends(get_db)):
+    return MapeoColumnaService(MapeoColumnaRepository(db))
+
+
 def directorio_subidas() -> Path:
     """Resuelve UPLOAD_DIR y lo crea si todavía no existe."""
     directorio = Path(settings.UPLOAD_DIR)
@@ -137,24 +141,39 @@ def eliminar_documento(id: int, service: DocumentoService = Depends(get_service)
 def descargar_archivo(id: int, service: DocumentoService = Depends(get_service)):
     documento = service.get_by_id(id)
     ruta = ruta_archivo_documento(documento.nombre_archivo)
-    return FileResponse(ruta, filename=ruta.name)
+    return FileResponse(ruta, filename=Path(documento.nombre_archivo).name)
 
 
 @router.post("/{id}/procesar")
 def procesar_documento(
     id: int,
     service: DocumentoService = Depends(get_service),
-    db: Session = Depends(get_db),
+    mapeo_service: MapeoColumnaService = Depends(get_mapeo_service),
 ):
-    documento = service.get_by_id(id)
-    ruta_origen = ruta_archivo_documento(documento.nombre_archivo)
-    if ruta_origen.suffix.lower() != ".pdf":
-        raise HTTPException(status_code=400, detail="Solo se pueden procesar documentos PDF")
+    """Procesa el PDF del documento aplicando únicamente los mapeos activos.
 
-    mapeos = MapeoColumnaService(MapeoColumnaRepository(db)).get_mapeos_activos()
-    ruta_salida = ruta_origen.with_name(f"{ruta_origen.stem}_procesado.xlsx")
+    Los mapeos se pasan íntegros al servicio de PDF para que cada regla pueda
+    seleccionar su grilla configurada y resolver la columna de origen respecto
+    de los encabezados extraídos de esa grilla.
+    """
+    documento = service.get_by_id(id)
+    ruta_entrada = ruta_archivo_documento(documento.nombre_archivo)
+    if ruta_entrada.suffix.lower() != ".pdf":
+        raise HTTPException(status_code=400, detail="El documento asociado no es un PDF")
+
+    mapeos = mapeo_service.get_mapeos_para_procesamiento()
+    ruta_salida = directorio_subidas() / f"{ruta_entrada.stem}_procesado.xlsx"
     try:
-        PDFService.convertir_a_xlsx(ruta_origen, ruta_salida, mapeos=mapeos)
-    except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
-    return FileResponse(ruta_salida, filename=ruta_salida.name, media_type=MIME_XLSX)
+        archivo_generado = PDFService().procesar_pdf(
+            ruta_entrada,
+            mapeos=mapeos,
+            ruta_salida=ruta_salida,
+        )
+    except Exception as error:
+        raise HTTPException(status_code=422, detail=f"No se pudo procesar el PDF: {error}") from error
+
+    return FileResponse(
+        path=archivo_generado,
+        media_type=MIME_XLSX,
+        filename=f"{ruta_entrada.stem}_procesado.xlsx",
+    )

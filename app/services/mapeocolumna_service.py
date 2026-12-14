@@ -38,6 +38,14 @@ class MapeoColumnaService:
                 activos.append(mapeo)
         return activos
 
+    def get_mapeos_para_procesamiento(self) -> List:
+        """Obtiene los mapeos activos que tienen origen y destino configurados."""
+        return [
+            mapeo for mapeo in self.get_mapeos_activos()
+            if _campo(mapeo, "columna_entrada") is not None
+            and str(_campo(mapeo, "columna_salida") or "").strip()
+        ]
+
     def get_by_id(self, id: int):
         entity = self.repository.get_by_id(id)
         if not entity:
