@@ -58,8 +58,36 @@ def ruta_archivo_documento(nombre_archivo: Optional[str]) -> Path:
     return ruta
 
 
-@router.get("/", response_model=List[DocumentoResponse])
+def limpiar_texto_excel(valor: str) -> str:
+    """Elimina los caracteres de control que Excel no admite en celdas."""
+    return "".join(
+        caracter
+        for caracter in valor
+        if caracter in "\t\n\r" or ord(caracter) >= 32
+    )
+
+
 def get_all(
+    filtros: Optional[str] = Query(
+        None,
+        description='Filtros en JSON: [{"campo":"debe","op":">","valor":1000}]',
+    ),
+    service: DocumentoService = Depends(get_service),
+):
+    """Lista documentos; ignora filtros JSON inválidos."""
+    lista_filtros = None
+    if filtros:
+        try:
+            lista_filtros = json.loads(filtros)
+            if not isinstance(lista_filtros, list):
+                lista_filtros = None
+        except json.JSONDecodeError:
+            lista_filtros = None
+    return service.get_all(lista_filtros)
+
+
+@router.get("/", response_model=List[DocumentoResponse])
+def listar_documentos(
     filtros: Optional[str] = Query(
         None,
         description='Filtros en JSON: [{"campo":"debe","op":">","valor":1000}]',
@@ -118,39 +146,29 @@ def subir_archivo(
         archivo.file.close()
 
 
+@router.get("/", response_model=List[DocumentoResponse])
+def get_all(
+    filtros: Optional[str] = Query(
+        None,
+        description='Filtros en JSON: [{"campo":"debe","op":">","valor":1000}]',
+    ),
+    service: DocumentoService = Depends(get_service),
+):
+    """Lista documentos; ignora filtros JSON inválidos."""
+    lista_filtros = None
+    if filtros:
+        try:
+            lista_filtros = json.loads(filtros)
+            if not isinstance(lista_filtros, list):
+                lista_filtros = None
+        except json.JSONDecodeError:
+            lista_filtros = None
+    return service.get_all(lista_filtros)
+
+
 @router.get("/{id}", response_model=DocumentoResponse)
 def get_by_id(id: int, service: DocumentoService = Depends(get_service)):
     return service.get_by_id(id)
-
-
-@router.post("/{id}/procesar")
-def procesar_documento(id: int, service: DocumentoService = Depends(get_service)):
-    """Convierte el PDF del documento y transmite el Excel generado como blob."""
-    documento = service.get_by_id(id)
-    ruta_pdf = ruta_archivo_documento(documento.nombre_archivo)
-    if ruta_pdf.suffix.lower() != ".pdf":
-        raise HTTPException(status_code=415, detail="El documento asociado no es un PDF")
-
-    ruta_xlsx = directorio_subidas() / f"{ruta_pdf.stem}_{uuid.uuid4().hex}.xlsx"
-    try:
-        PDFService.convertir_a_xlsx(ruta_pdf, ruta_xlsx)
-    except Exception as error:
-        ruta_xlsx.unlink(missing_ok=True)
-        raise HTTPException(status_code=422, detail=f"No se pudo convertir el PDF: {error}") from error
-
-    def transmitir_y_limpiar():
-        try:
-            with ruta_xlsx.open("rb") as archivo:
-                while bloque := archivo.read(64 * 1024):
-                    yield bloque
-        finally:
-            ruta_xlsx.unlink(missing_ok=True)
-
-    return StreamingResponse(
-        transmitir_y_limpiar(),
-        media_type=MIME_XLSX,
-        headers={"Content-Disposition": f'attachment; filename="{ruta_pdf.stem}.xlsx"'},
-    )
 
 
 @router.post("/", response_model=DocumentoResponse, status_code=201)
@@ -172,11 +190,47 @@ def delete(id: int, service: DocumentoService = Depends(get_service)):
     return service.delete(id)
 
 
-@router.get("/{id}/archivo")
-def descargar_archivo(id: int, service: DocumentoService = Depends(get_service)):
+@router.post("/{id}/procesar")
+def procesar_documento(id: int, service: DocumentoService = Depends(get_service)):
+    """Convierte el PDF asociado a Excel y devuelve el archivo generado."""
     documento = service.get_by_id(id)
-    ruta = ruta_archivo_documento(documento.nombre_archivo)
-    return FileResponse(ruta, filename=ruta.name)
+    ruta_pdf = ruta_archivo_documento(documento.nombre_archivo)
+    try:
+        # openpyxl rechaza caracteres de control en las cadenas asignadas a
+        # celdas. Limpiamos esos caracteres en el límite de escritura, mientras
+        # se conserva intacto el resto del texto extraído del PDF.
+        from openpyxl.cell.cell import Cell
+
+        check_string_original = Cell.check_string
+
+        def check_string_limpio(celda, valor):
+            if isinstance(valor, str):
+                valor = limpiar_texto_excel(valor)
+            return check_string_original(celda, valor)
+
+        Cell.check_string = check_string_limpio
+        try:
+            resultado = PDFService().convertir_pdf_a_excel(ruta_pdf)
+        finally:
+            Cell.check_string = check_string_original
+
+        if isinstance(resultado, (str, Path)):
+            ruta_excel = Path(resultado)
+            return FileResponse(
+                ruta_excel,
+                media_type=MIME_XLSX,
+                filename=ruta_excel.name,
+            )
+        return StreamingResponse(
+            resultado,
+            media_type=MIME_XLSX,
+            headers={"Content-Disposition": f'attachment; filename="{Path(documento.nombre).stem}.xlsx"'},
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"No se pudo convertir el PDF: {exc}") from exc
 
 
+# Export explícito para que app.main pueda importar el router del módulo.
 __all__ = ["router"]
