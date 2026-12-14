@@ -100,6 +100,23 @@ export async function actualizar(id, data) {
   return res.json()
 }
 
+
+
+export async function subir(archivo, nombre) {
+  if (!archivo) throw new Error('Falta el archivo')
+  const datos = new FormData()
+  datos.append('archivo', archivo)
+  if (nombre) datos.append('nombre', nombre)
+  const res = await fetch(`${API_URL}${BASE}subir`, {
+    method: 'POST',
+    headers: { ...headersAuth() },
+    body: datos,
+  })
+  verificarSesion(res)
+  if (!res.ok) throw new Error(await motivoDelError(res, 'No se pudo subir el archivo'))
+  return res.json()
+}
+
 export async function eliminar(id) {
   const res = await fetch(`${API_URL}${BASE}${id}`, {
     method: 'DELETE',

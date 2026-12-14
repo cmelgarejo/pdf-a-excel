@@ -1,10 +1,11 @@
 from app.core.config import settings
 from fastapi import APIRouter, Depends, Query, HTTPException, UploadFile, File, Form
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.repositories.documento_repository import DocumentoRepository
 from app.services.documento_service import DocumentoService
+from app.services.pdf_service import PDFService
 from app.schemas.documento import DocumentoCreate, DocumentoUpdate, DocumentoResponse
 from app.core.dependencias import usuario_actual
 from typing import List, Optional
@@ -73,7 +74,6 @@ def subir_archivo(
         raise HTTPException(status_code=415, detail="Solo se permiten archivos PDF, XLS y XLSX")
 
     directorio = directorio_subidas()
-    # Nombre interno único: conserva extensión y evita traversal y sobrescrituras.
     ruta_archivo = directorio / f"{uuid.uuid4().hex}{extension}"
     ruta_temporal = directorio / f".{uuid.uuid4().hex}.tmp"
 
@@ -106,10 +106,20 @@ def descargar_archivo(id: int, service: DocumentoService = Depends(get_service))
     ruta = Path(documento.nombre_archivo or "")
     if not ruta.is_file():
         raise HTTPException(status_code=404, detail="El archivo asociado no está disponible")
-    return FileResponse(
-        path=ruta,
-        filename=ruta.name,
-        media_type="application/octet-stream",
+    return FileResponse(path=ruta, filename=ruta.name, media_type="application/octet-stream")
+
+
+@router.post("/{id}/procesar")
+def procesar(id: int, service: DocumentoService = Depends(get_service)):
+    """Extrae las tablas de un PDF y devuelve el resultado como archivo XLSX."""
+    documento = service.get_by_id(id)
+    ruta_pdf = Path(documento.nombre_archivo or "")
+    contenido = PDFService.convertir_a_xlsx(ruta_pdf)
+    nombre_salida = f"{Path(ruta_pdf.name).stem}.xlsx"
+    return StreamingResponse(
+        contenido,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{nombre_salida}"'},
     )
 
 
@@ -118,17 +128,8 @@ def get_by_id(id: int, service: DocumentoService = Depends(get_service)):
     return service.get_by_id(id)
 
 
-@router.post("/", response_model=DocumentoResponse, status_code=201)
-def create(data: DocumentoCreate, service: DocumentoService = Depends(get_service)):
-    return service.create(data)
-
-
 @router.put("/{id}", response_model=DocumentoResponse)
-def update(
-    id: int,
-    data: DocumentoUpdate,
-    service: DocumentoService = Depends(get_service),
-):
+def update(id: int, data: DocumentoUpdate, service: DocumentoService = Depends(get_service)):
     return service.update(id, data)
 
 

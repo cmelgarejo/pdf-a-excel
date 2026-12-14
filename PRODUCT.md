@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-debes hacer un buen sistema para guardar los pdf y excel que el sistema debe persistir
+implementá pdf_service y que procesar convierta tablas a xlsx
 
 ## Mode
 

@@ -29,7 +29,10 @@ export default function DocumentoForm({ item, onGuardado, onCancelar }) {
       if (item) {
         await api.actualizar(item.id, form)
       } else {
-        await api.crear(form)
+        if (!archivo) {
+          throw new Error('Seleccioná un PDF o Excel para subir')
+        }
+        await api.subir(archivo, form.nombre)
       }
       onGuardado()
     } catch (err) {
