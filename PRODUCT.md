@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-ahora necesito que nuestro mapeo pueda indicar que grilla del pdf debe procesar, como decir 1,2 o 3 en el orden del pdf
+hay que agregar el frontend
 
 ## Mode
 

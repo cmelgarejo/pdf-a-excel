@@ -1,7 +1,7 @@
 # aea2000b-c8eb-4292-9075-6fbd535da763
 
 Sistema generado por Nuxflow el 14/12/2026.
-Iteración **42** · run `26a724c3c3166147`.
+Iteración **43** · run `de1bbbb2676c3c0f`.
 
 Este archivo es una **proyección** del ledger (`arquitectura.json`).
 El diario de fábrica es la fuente de verdad del proceso.

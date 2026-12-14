@@ -10,20 +10,11 @@ import { verificarSesion, salir } from './api/sesion'
 /**
  * Pantalla principal de un sistema con varias entidades.
  * Arriba, una pestaña por entidad; abajo, su lista o su formulario.
- *
- * El orden de las pestañas no es arbitrario: sigue las dependencias entre
- * entidades, así que de izquierda a derecha es el orden en que hay que
- * cargar los datos.
+ * El orden de las pestañas sigue las dependencias entre entidades.
  */
 const ENTIDADES = ['Documento', 'MapeoColumna']
 
 export default function App() {
-  // Sesión. Este App.jsx REEMPLAZA al del generador de React cuando el
-  // sistema tiene varias entidades, y por eso también necesita el login:
-  // sin esto, un sistema de 7 entidades abría directo en la lista, pedía
-  // datos sin token y mostraba "Tu sesión venció" sin ninguna forma de
-  // iniciarla. El de una sola entidad sí lo tenía, así que el problema
-  // aparecía únicamente en los sistemas grandes.
   const [usuario, setUsuario] = useState(null)
   const [verificando, setVerificando] = useState(true)
 
@@ -33,10 +24,6 @@ export default function App() {
       .finally(() => setVerificando(false))
   }, [])
 
-  // Si el token deja de servir mientras se usa la aplicación, el cliente de
-  // API avisa por acá y volvemos al login. Sin recargar la página: una
-  // recarga disparada por una condición que sigue presente después de
-  // recargar no para nunca.
   useEffect(() => {
     function alVencer() {
       setUsuario(null)
@@ -52,11 +39,9 @@ export default function App() {
   }
 
   const [entidad, setEntidad] = useState(ENTIDADES[0])
-  const [vista, setVista] = useState('lista')       // 'lista' | 'form'
+  const [vista, setVista] = useState('lista')
   const [itemEditando, setItemEditando] = useState(null)
   const [refrescar, setRefrescar] = useState(0)
-  // Filtro que viene del asistente. Se guarda acá y no en la lista porque
-  // el chat vive en App y la lista se desmonta al cambiar de pestaña.
   const [filtro, setFiltro] = useState(null)
 
   const filtroActivo = filtro && filtro.entidad === entidad
@@ -71,17 +56,12 @@ export default function App() {
     setRefrescar(r => r + 1)
   }
 
-  // El asistente devuelve qué entidad consultar y con qué criterios.
   function aplicarFiltro(resultado) {
     setFiltro(resultado)
   }
 
-  // La usa el chat de navegación: además de cambiar de entidad, puede abrir
-  // directamente el formulario de alta ("cargar un movimiento").
-  // La usa el chat: cambia de pantalla SIN borrar el filtro, porque cuando
-  // viene de una consulta el filtro se acaba de aplicar y navegar es el
-  // segundo paso de la misma acción.
   function irA(nuevaEntidad, nuevaVista) {
+    if (!ENTIDADES.includes(nuevaEntidad)) return
     setEntidad(nuevaEntidad)
     setItemEditando(null)
     setVista(nuevaVista || 'lista')
@@ -103,61 +83,56 @@ export default function App() {
     setRefrescar(r => r + 1)
   }
 
-  // Mientras se comprueba el token no se muestra nada: si apareciera el
-  // login por medio segundo y después la aplicación, se vería como un error.
   if (verificando) return null
-
   if (!usuario) return <Login onEntrar={setUsuario} />
+
+  const Lista = entidad === 'Documento' ? DocumentoList : MapeoColumnaList
+  const Formulario = entidad === 'Documento' ? DocumentoForm : MapeoColumnaForm
 
   return (
     <div className="nx-shell">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 20 }}>
         <div>
-          <h1 className="nx-title">{entidad}</h1>
-          <p className="nx-sub">Sistema generado por Nuxflow</p>
+          <h1 className="nx-title">PDF a Excel</h1>
+          <p className="nx-sub">Cargá documentos y administrá el mapeo de columnas.</p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13 }}>
-          <span style={{ color: '#4a5568' }}>
-            {usuario.nombre} <span style={{ color: '#a0aec0' }}>({usuario.rol})</span>
-          </span>
-          <button
-            onClick={cerrarSesion}
-            style={{
-              padding: '6px 12px', borderRadius: 6, border: '1px solid #cbd5e0',
-              background: '#fff', color: '#4a5568', fontSize: 12, cursor: 'pointer',
-            }}
-          >
-            Salir
-          </button>
-        </div>
-      </div>
+        <button type="button" className="nx-button" onClick={cerrarSesion}>
+          Cerrar sesión
+        </button>
+      </header>
 
-      <nav className="nx-nav">
-        {ENTIDADES.map(e => (
+      <nav className="nx-nav" aria-label="Secciones">
+        {ENTIDADES.map(nombre => (
           <button
-            key={e}
-            className={'nx-tab' + (entidad === e ? ' on' : '')}
-            onClick={() => cambiarEntidad(e)}
+            key={nombre}
+            type="button"
+            className={`nx-tab${entidad === nombre ? ' on' : ''}`}
+            aria-current={entidad === nombre ? 'page' : undefined}
+            onClick={() => cambiarEntidad(nombre)}
           >
-            {e}
+            {nombre === 'MapeoColumna' ? 'Mapeo de columnas' : nombre}
           </button>
         ))}
       </nav>
 
-      {entidad === 'Documento' && vista === 'lista' && (
-        <DocumentoList key={refrescar} onNuevo={abrirNuevo} onEditar={abrirEditar} filtro={filtroActivo} />
-      )}
-      {entidad === 'Documento' && vista === 'form' && (
-        <DocumentoForm item={itemEditando} onGuardado={volverALista} onCancelar={volverALista} />
-      )}
-      {entidad === 'MapeoColumna' && vista === 'lista' && (
-        <MapeoColumnaList key={refrescar} onNuevo={abrirNuevo} onEditar={abrirEditar} filtro={filtroActivo} />
-      )}
-      {entidad === 'MapeoColumna' && vista === 'form' && (
-        <MapeoColumnaForm item={itemEditando} onGuardado={volverALista} onCancelar={volverALista} />
-      )}
+      <main>
+        {vista === 'lista' ? (
+          <Lista
+            refrescar={refrescar}
+            onNuevo={abrirNuevo}
+            onEditar={abrirEditar}
+            filtro={filtroActivo}
+          />
+        ) : (
+          <Formulario
+            item={itemEditando}
+            onGuardar={volverALista}
+            onCancelar={volverALista}
+          />
+        )}
+      </main>
 
-      <ChatNavegacion onNavegar={irA} onConsultar={aplicarFiltro} />
+      <ChatNavegacion onFiltro={aplicarFiltro} onIr={irA} />
     </div>
   )
 }
