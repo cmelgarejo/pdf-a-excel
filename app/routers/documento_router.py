@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query, HTTPException
+from fastapi import APIRouter, Depends, Query, HTTPException, UploadFile, File, Form
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from app.database import get_db
@@ -10,6 +10,7 @@ from typing import List, Optional
 from pathlib import Path
 from io import BytesIO
 import json
+import shutil
 
 # La dependencia va acá, en el router, y no endpoint por endpoint: así un
 # endpoint nuevo que se agregue mañana nace protegido.
@@ -42,6 +43,43 @@ def get_all(
         except json.JSONDecodeError:
             lista_filtros = None
     return service.get_all(lista_filtros)
+
+
+@router.post("/subir", response_model=DocumentoResponse, status_code=201)
+def subir_archivo(
+    archivo: UploadFile = File(...),
+    nombre: Optional[str] = Form(None),
+    service: DocumentoService = Depends(get_service),
+):
+    """Guarda el archivo recibido y crea el Documento con su ruta asociada."""
+    if not archivo.filename:
+        raise HTTPException(status_code=400, detail="El archivo no tiene nombre")
+
+    nombre_original = Path(archivo.filename).name
+    directorio = Path(__file__).resolve().parents[2] / "uploads"
+    directorio.mkdir(parents=True, exist_ok=True)
+    ruta_archivo = directorio / nombre_original
+
+    # Evita sobrescribir un archivo que ya se haya cargado con el mismo nombre.
+    if ruta_archivo.exists():
+        ruta_archivo = directorio / f"{ruta_archivo.stem}_{__import__('uuid').uuid4().hex}{ruta_archivo.suffix}"
+
+    try:
+        with ruta_archivo.open("wb") as destino:
+            shutil.copyfileobj(archivo.file, destino)
+        documento = service.create(
+            DocumentoCreate(
+                nombre=nombre or Path(nombre_original).stem,
+                nombre_archivo=str(ruta_archivo),
+            )
+        )
+    except Exception:
+        ruta_archivo.unlink(missing_ok=True)
+        raise
+    finally:
+        archivo.file.close()
+
+    return documento
 
 
 @router.get("/{id}", response_model=DocumentoResponse)
@@ -121,14 +159,9 @@ def procesar(id: int, service: DocumentoService = Depends(get_service)):
         return StreamingResponse(
             salida,
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={
-                "Content-Disposition": f'attachment; filename="{nombre_salida}"',
-            },
+            headers={"Content-Disposition": f'attachment; filename="{nombre_salida}"'},
         )
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(
-            status_code=500,
-            detail="Ocurrió un error al procesar el documento",
-        ) from exc
+        raise HTTPException(status_code=500, detail=f"Error al procesar el PDF: {exc}") from exc
