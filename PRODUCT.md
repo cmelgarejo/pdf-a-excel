@@ -6,13 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-Al procesar un documento (POST /{id}/procesar), quiero usar el índice de grilla del MapeoColumna.
-
-En documento_router: leer indice_grilla_pdf / numero_grilla del mapeo del documento y pasarlo a PDFService.convertir_a_xlsx.
-
-En pdf_service: usar ese índice (1-based) para elegir la grilla correcta al parsear el PDF.
-
-Revisá app/routers/documento_router.py y app/services/pdf_service.py.
+cambio: la edicion no es el problema, es el procesamiento de los mapeos definidos, no se estan cumpliendo.
 
 ## Mode
 
