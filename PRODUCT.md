@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-implementá pdf_service y que procesar convierta tablas a xlsx
+logs de docker api muestra errores, mira y soluciona
 
 ## Mode
 

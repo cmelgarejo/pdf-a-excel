@@ -20,10 +20,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-        # El api NO se cae si la base no está en este compose: cuando se usa
-        # una base externa el servicio 'db' no se levanta, y una dependencia
-        # obligatoria impediría arrancar.
-        required: false
     restart: unless-stopped
 
   db:
@@ -36,8 +32,7 @@ services:
     #
     #     docker compose up -d --scale db=0
     #
-    # así no se levanta un Postgres que nadie va a usar. El 'required: false'
-    # de arriba es lo que permite que el api arranque igual sin él.
+    # así no se levanta un Postgres que nadie va a usar.
     environment:
       POSTGRES_DB: aea2000b_c8eb_4292_9075_6fbd535da763
       POSTGRES_USER: postgres
