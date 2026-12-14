@@ -117,51 +117,39 @@ def procesar(id: int, service: DocumentoService = Depends(get_service)):
             detail="El documento no tiene un archivo asociado",
         )
 
-    ruta = Path(nombre_archivo)
-    if not ruta.is_absolute():
-        raiz_proyecto = Path(__file__).resolve().parents[2]
-        candidatos = (raiz_proyecto / ruta, raiz_proyecto / "uploads" / ruta.name)
-        ruta = next(
-            (candidato for candidato in candidatos if candidato.is_file()),
-            candidatos[0],
-        )
-    if not ruta.is_file():
+    ruta_archivo = Path(nombre_archivo)
+    if not ruta_archivo.is_file():
         raise HTTPException(
             status_code=404,
-            detail="No se encontró el archivo del documento",
+            detail="No se encontró el archivo asociado al documento",
         )
 
     try:
-        import pdfplumber
-        from openpyxl import Workbook
+        from app.services.pdf_service import procesar_pdf
+        resultado = procesar_pdf(ruta_archivo)
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="No está disponible el servicio de procesamiento de PDF",
+        ) from exc
 
-        libro = Workbook()
-        hoja = libro.active
-        hoja.title = "Datos"
-        filas_escritas = 0
-        with pdfplumber.open(ruta) as pdf:
-            for pagina in pdf.pages:
-                for tabla in pagina.extract_tables() or []:
-                    for fila in tabla:
-                        hoja.append([valor if valor is not None else "" for valor in fila])
-                        filas_escritas += 1
+    if isinstance(resultado, tuple):
+        contenido, nombre_salida = resultado
+    else:
+        contenido, nombre_salida = resultado, f"{ruta_archivo.stem}.xlsx"
 
-        if not filas_escritas:
-            raise HTTPException(
-                status_code=422,
-                detail="No se encontraron tablas en el archivo PDF",
-            )
+    if isinstance(contenido, (str, Path)):
+        salida = Path(contenido)
+        if not salida.is_file():
+            raise HTTPException(status_code=500, detail="No se generó el archivo Excel")
+        stream = salida.open("rb")
+    else:
+        if isinstance(contenido, bytes):
+            contenido = BytesIO(contenido)
+        stream = contenido
 
-        salida = BytesIO()
-        libro.save(salida)
-        salida.seek(0)
-        nombre_salida = f"{Path(nombre_archivo).stem}.xlsx"
-        return StreamingResponse(
-            salida,
-            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={"Content-Disposition": f'attachment; filename="{nombre_salida}"'},
-        )
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Error al procesar el PDF: {exc}") from exc
+    return StreamingResponse(
+        stream,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{Path(nombre_salida).name}"'},
+    )
