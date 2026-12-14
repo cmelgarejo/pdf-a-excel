@@ -1,15 +1,19 @@
+import json
+from typing import List, Optional
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
+
+from app.core.dependencias import usuario_actual
 from app.database import get_db
 from app.repositories.mapeocolumna_repository import MapeoColumnaRepository
+from app.schemas.mapeocolumna import (
+    MapeoColumnaCreate,
+    MapeoColumnaResponse,
+    MapeoColumnaUpdate,
+)
 from app.services.mapeocolumna_service import MapeoColumnaService
-from app.schemas.mapeocolumna import MapeoColumnaCreate, MapeoColumnaUpdate, MapeoColumnaResponse
-from app.core.dependencias import usuario_actual
-from typing import List, Optional
-import json
 
-# La dependencia va acá, en el router, y no endpoint por endpoint: así un
-# endpoint nuevo que se agregue mañana nace protegido.
 router = APIRouter(
     prefix="/mapeocolumnas",
     tags=["MapeoColumnas"],
@@ -17,7 +21,7 @@ router = APIRouter(
 )
 
 
-def get_service(db: Session = Depends(get_db)):
+def get_service(db: Session = Depends(get_db)) -> MapeoColumnaService:
     return MapeoColumnaService(MapeoColumnaRepository(db))
 
 
@@ -47,15 +51,26 @@ def get_by_id(id: int, service: MapeoColumnaService = Depends(get_service)):
 
 
 @router.post("/", response_model=MapeoColumnaResponse, status_code=201)
-def create(data: MapeoColumnaCreate, service: MapeoColumnaService = Depends(get_service)):
+def create(
+    data: MapeoColumnaCreate,
+    service: MapeoColumnaService = Depends(get_service),
+):
     return service.create(data)
 
 
 @router.put("/{id}", response_model=MapeoColumnaResponse)
-def update(id: int, data: MapeoColumnaUpdate, service: MapeoColumnaService = Depends(get_service)):
+def update(
+    id: int,
+    data: MapeoColumnaUpdate,
+    service: MapeoColumnaService = Depends(get_service),
+):
     return service.update(id, data)
 
 
 @router.delete("/{id}")
 def delete(id: int, service: MapeoColumnaService = Depends(get_service)):
     return service.delete(id)
+
+
+# Export explícito para que app.main pueda importar el router del módulo.
+__all__ = ["router"]

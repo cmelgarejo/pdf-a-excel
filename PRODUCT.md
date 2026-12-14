@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-MapeoColumna aun no guarda columna entrada y salida, solucionemos ese problema
+la app aun no sube correctamente los pdf, puedes revisar la implementacion?
 
 ## Mode
 
