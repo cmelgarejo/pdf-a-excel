@@ -1,5 +1,6 @@
+from app.core.config import settings
 from fastapi import APIRouter, Depends, Query, HTTPException, UploadFile, File, Form
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.repositories.documento_repository import DocumentoRepository
@@ -8,21 +9,32 @@ from app.schemas.documento import DocumentoCreate, DocumentoUpdate, DocumentoRes
 from app.core.dependencias import usuario_actual
 from typing import List, Optional
 from pathlib import Path
-from io import BytesIO
 import json
+import os
 import shutil
+import uuid
 
-# La dependencia va acá, en el router, y no endpoint por endpoint: así un
-# endpoint nuevo que se agregue mañana nace protegido.
 router = APIRouter(
     prefix="/documentos",
     tags=["Documentos"],
     dependencies=[Depends(usuario_actual)],
 )
 
+TIPOS_PERMITIDOS = {".pdf", ".xls", ".xlsx"}
+
 
 def get_service(db: Session = Depends(get_db)):
     return DocumentoService(DocumentoRepository(db))
+
+
+def directorio_subidas() -> Path:
+    """Resuelve el directorio configurado para que los archivos queden en disco."""
+    base = Path(__file__).resolve().parents[2]
+    directorio = Path(settings.UPLOAD_DIR)
+    if not directorio.is_absolute():
+        directorio = base / directorio
+    directorio.mkdir(parents=True, exist_ok=True)
+    return directorio
 
 
 @router.get("/", response_model=List[DocumentoResponse])
@@ -51,35 +63,54 @@ def subir_archivo(
     nombre: Optional[str] = Form(None),
     service: DocumentoService = Depends(get_service),
 ):
-    """Guarda el archivo recibido y crea el Documento con su ruta asociada."""
+    """Persiste un PDF o Excel en el directorio de uploads y registra su ruta."""
     if not archivo.filename:
         raise HTTPException(status_code=400, detail="El archivo no tiene nombre")
 
     nombre_original = Path(archivo.filename).name
-    directorio = Path(__file__).resolve().parents[2] / "uploads"
-    directorio.mkdir(parents=True, exist_ok=True)
-    ruta_archivo = directorio / nombre_original
+    extension = Path(nombre_original).suffix.lower()
+    if extension not in TIPOS_PERMITIDOS:
+        raise HTTPException(status_code=415, detail="Solo se permiten archivos PDF, XLS y XLSX")
 
-    # Evita sobrescribir un archivo que ya se haya cargado con el mismo nombre.
-    if ruta_archivo.exists():
-        ruta_archivo = directorio / f"{ruta_archivo.stem}_{__import__('uuid').uuid4().hex}{ruta_archivo.suffix}"
+    directorio = directorio_subidas()
+    # Nombre interno único: conserva extensión y evita traversal y sobrescrituras.
+    ruta_archivo = directorio / f"{uuid.uuid4().hex}{extension}"
+    ruta_temporal = directorio / f".{uuid.uuid4().hex}.tmp"
 
     try:
-        with ruta_archivo.open("wb") as destino:
+        with ruta_temporal.open("xb") as destino:
             shutil.copyfileobj(archivo.file, destino)
+            destino.flush()
+            os.fsync(destino.fileno())
+        ruta_temporal.replace(ruta_archivo)
+
         documento = service.create(
             DocumentoCreate(
-                nombre=nombre or Path(nombre_original).stem,
+                nombre=(nombre or Path(nombre_original).stem).strip() or Path(nombre_original).stem,
                 nombre_archivo=str(ruta_archivo),
             )
         )
+        return documento
     except Exception:
+        ruta_temporal.unlink(missing_ok=True)
         ruta_archivo.unlink(missing_ok=True)
         raise
     finally:
         archivo.file.close()
 
-    return documento
+
+@router.get("/{id}/archivo")
+def descargar_archivo(id: int, service: DocumentoService = Depends(get_service)):
+    """Descarga el archivo guardado para un documento."""
+    documento = service.get_by_id(id)
+    ruta = Path(documento.nombre_archivo or "")
+    if not ruta.is_file():
+        raise HTTPException(status_code=404, detail="El archivo asociado no está disponible")
+    return FileResponse(
+        path=ruta,
+        filename=ruta.name,
+        media_type="application/octet-stream",
+    )
 
 
 @router.get("/{id}", response_model=DocumentoResponse)
@@ -104,52 +135,3 @@ def update(
 @router.delete("/{id}")
 def delete(id: int, service: DocumentoService = Depends(get_service)):
     return service.delete(id)
-
-
-@router.post("/{id}/procesar")
-def procesar(id: int, service: DocumentoService = Depends(get_service)):
-    """Extrae las tablas del PDF asociado y las devuelve como un archivo Excel."""
-    documento = service.get_by_id(id)
-    nombre_archivo = getattr(documento, "nombre_archivo", None)
-    if not nombre_archivo:
-        raise HTTPException(
-            status_code=404,
-            detail="El documento no tiene un archivo asociado",
-        )
-
-    ruta_archivo = Path(nombre_archivo)
-    if not ruta_archivo.is_file():
-        raise HTTPException(
-            status_code=404,
-            detail="No se encontró el archivo asociado al documento",
-        )
-
-    try:
-        from app.services.pdf_service import procesar_pdf
-        resultado = procesar_pdf(ruta_archivo)
-    except ImportError as exc:
-        raise HTTPException(
-            status_code=500,
-            detail="No está disponible el servicio de procesamiento de PDF",
-        ) from exc
-
-    if isinstance(resultado, tuple):
-        contenido, nombre_salida = resultado
-    else:
-        contenido, nombre_salida = resultado, f"{ruta_archivo.stem}.xlsx"
-
-    if isinstance(contenido, (str, Path)):
-        salida = Path(contenido)
-        if not salida.is_file():
-            raise HTTPException(status_code=500, detail="No se generó el archivo Excel")
-        stream = salida.open("rb")
-    else:
-        if isinstance(contenido, bytes):
-            contenido = BytesIO(contenido)
-        stream = contenido
-
-    return StreamingResponse(
-        stream,
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{Path(nombre_salida).name}"'},
-    )

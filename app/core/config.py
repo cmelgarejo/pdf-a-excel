@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     MODO_DESARROLLO: bool = True
     # Origen del Vite local. Se conserva la posibilidad de configurar varios
     # orígenes mediante CORS_ORIGENES en el entorno.
+    # PDF/Excel subidos: bind-mount ./data/uploads en docker-compose.
+    UPLOAD_DIR: str = "uploads"
+
     CORS_ORIGENES: str = "http://localhost:5175"
 
     class Config:
