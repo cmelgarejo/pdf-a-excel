@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-Error openpyxl «cannot be used in worksheets» al procesar PDF. Editá SOLO app/services/pdf_service.py: sanitizar strings (quitar chr de control, especialmente \x00) antes de escribir celdas en convertir_a_xlsx. Restaurá POST /procesar para usar PDFService.convertir_a_xlsx + StreamingResponse como antes; no uses convertir_pdf_a_excel ni monkeypatch de Cell.check_string.
+app/routers/documento_router.py POST /{id}/procesar debe usar PDFService.convertir_a_xlsx(ruta_pdf, ruta_xlsx) y StreamingResponse como en iter 37. Eliminá convertir_pdf_a_excel y el monkeypatch de Cell.check_string. No toques pdf_service (ya sanitiza).
 
 ## Mode
 

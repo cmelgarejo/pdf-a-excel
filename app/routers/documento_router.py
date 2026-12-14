@@ -58,34 +58,6 @@ def ruta_archivo_documento(nombre_archivo: Optional[str]) -> Path:
     return ruta
 
 
-def limpiar_texto_excel(valor: str) -> str:
-    """Elimina los caracteres de control que Excel no admite en celdas."""
-    return "".join(
-        caracter
-        for caracter in valor
-        if caracter in "\t\n\r" or ord(caracter) >= 32
-    )
-
-
-def get_all(
-    filtros: Optional[str] = Query(
-        None,
-        description='Filtros en JSON: [{"campo":"debe","op":">","valor":1000}]',
-    ),
-    service: DocumentoService = Depends(get_service),
-):
-    """Lista documentos; ignora filtros JSON inválidos."""
-    lista_filtros = None
-    if filtros:
-        try:
-            lista_filtros = json.loads(filtros)
-            if not isinstance(lista_filtros, list):
-                lista_filtros = None
-        except json.JSONDecodeError:
-            lista_filtros = None
-    return service.get_all(lista_filtros)
-
-
 @router.get("/", response_model=List[DocumentoResponse])
 def listar_documentos(
     filtros: Optional[str] = Query(
@@ -119,65 +91,41 @@ def subir_archivo(
     nombre_original = Path(archivo.filename).name
     extension = Path(nombre_original).suffix.lower()
     if extension not in TIPOS_PERMITIDOS:
-        raise HTTPException(status_code=415, detail="Solo se permiten archivos PDF, XLS y XLSX")
+        raise HTTPException(status_code=400, detail="Solo se permiten archivos PDF, XLS o XLSX")
 
-    directorio = directorio_subidas()
-    ruta_archivo = directorio / f"{uuid.uuid4().hex}{extension}"
-    ruta_temporal = directorio / f".{uuid.uuid4().hex}.tmp"
-
+    nombre_guardado = f"{uuid.uuid4().hex}{extension}"
+    destino = directorio_subidas() / nombre_guardado
     try:
-        with ruta_temporal.open("xb") as destino:
-            shutil.copyfileobj(archivo.file, destino)
-            destino.flush()
-            os.fsync(destino.fileno())
-        ruta_temporal.replace(ruta_archivo)
-
-        return service.create(
-            DocumentoCreate(
-                nombre=(nombre or Path(nombre_original).stem).strip() or Path(nombre_original).stem,
-                nombre_archivo=ruta_archivo.name,
-            )
-        )
+        with destino.open("wb") as archivo_destino:
+            shutil.copyfileobj(archivo.file, archivo_destino)
     except Exception:
-        ruta_temporal.unlink(missing_ok=True)
-        ruta_archivo.unlink(missing_ok=True)
+        destino.unlink(missing_ok=True)
         raise
     finally:
         archivo.file.close()
 
-
-@router.get("/", response_model=List[DocumentoResponse])
-def get_all(
-    filtros: Optional[str] = Query(
-        None,
-        description='Filtros en JSON: [{"campo":"debe","op":">","valor":1000}]',
-    ),
-    service: DocumentoService = Depends(get_service),
-):
-    """Lista documentos; ignora filtros JSON inválidos."""
-    lista_filtros = None
-    if filtros:
-        try:
-            lista_filtros = json.loads(filtros)
-            if not isinstance(lista_filtros, list):
-                lista_filtros = None
-        except json.JSONDecodeError:
-            lista_filtros = None
-    return service.get_all(lista_filtros)
+    try:
+        return service.create(DocumentoCreate(
+            nombre=nombre or nombre_original,
+            nombre_archivo=nombre_guardado,
+        ))
+    except Exception:
+        destino.unlink(missing_ok=True)
+        raise
 
 
 @router.get("/{id}", response_model=DocumentoResponse)
-def get_by_id(id: int, service: DocumentoService = Depends(get_service)):
+def obtener_documento(id: int, service: DocumentoService = Depends(get_service)):
     return service.get_by_id(id)
 
 
 @router.post("/", response_model=DocumentoResponse, status_code=201)
-def create(data: DocumentoCreate, service: DocumentoService = Depends(get_service)):
+def crear_documento(data: DocumentoCreate, service: DocumentoService = Depends(get_service)):
     return service.create(data)
 
 
 @router.put("/{id}", response_model=DocumentoResponse)
-def update(
+def actualizar_documento(
     id: int,
     data: DocumentoUpdate,
     service: DocumentoService = Depends(get_service),
@@ -186,51 +134,40 @@ def update(
 
 
 @router.delete("/{id}")
-def delete(id: int, service: DocumentoService = Depends(get_service)):
+def eliminar_documento(id: int, service: DocumentoService = Depends(get_service)):
     return service.delete(id)
+
+
+@router.get("/{id}/descargar")
+def descargar_documento(id: int, service: DocumentoService = Depends(get_service)):
+    documento = service.get_by_id(id)
+    ruta = ruta_archivo_documento(documento.nombre_archivo)
+    return FileResponse(ruta, filename=ruta.name)
 
 
 @router.post("/{id}/procesar")
 def procesar_documento(id: int, service: DocumentoService = Depends(get_service)):
-    """Convierte el PDF asociado a Excel y devuelve el archivo generado."""
     documento = service.get_by_id(id)
     ruta_pdf = ruta_archivo_documento(documento.nombre_archivo)
-    try:
-        # openpyxl rechaza caracteres de control en las cadenas asignadas a
-        # celdas. Limpiamos esos caracteres en el límite de escritura, mientras
-        # se conserva intacto el resto del texto extraído del PDF.
-        from openpyxl.cell.cell import Cell
+    if ruta_pdf.suffix.lower() != ".pdf":
+        raise HTTPException(status_code=400, detail="El documento debe ser un PDF")
 
-        check_string_original = Cell.check_string
+    ruta_xlsx = directorio_subidas() / f"{ruta_pdf.stem}.xlsx"
+    PDFService.convertir_a_xlsx(str(ruta_pdf), str(ruta_xlsx))
 
-        def check_string_limpio(celda, valor):
-            if isinstance(valor, str):
-                valor = limpiar_texto_excel(valor)
-            return check_string_original(celda, valor)
-
-        Cell.check_string = check_string_limpio
+    def iterar_archivo():
         try:
-            resultado = PDFService().convertir_pdf_a_excel(ruta_pdf)
+            with ruta_xlsx.open("rb") as archivo:
+                while bloque := archivo.read(64 * 1024):
+                    yield bloque
         finally:
-            Cell.check_string = check_string_original
+            ruta_xlsx.unlink(missing_ok=True)
 
-        if isinstance(resultado, (str, Path)):
-            ruta_excel = Path(resultado)
-            return FileResponse(
-                ruta_excel,
-                media_type=MIME_XLSX,
-                filename=ruta_excel.name,
-            )
-        return StreamingResponse(
-            resultado,
-            media_type=MIME_XLSX,
-            headers={"Content-Disposition": f'attachment; filename="{Path(documento.nombre).stem}.xlsx"'},
-        )
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"No se pudo convertir el PDF: {exc}") from exc
+    return StreamingResponse(
+        iterar_archivo(),
+        media_type=MIME_XLSX,
+        headers={"Content-Disposition": f'attachment; filename="{ruta_xlsx.name}"'},
+    )
 
 
-# Export explícito para que app.main pueda importar el router del módulo.
 __all__ = ["router"]
