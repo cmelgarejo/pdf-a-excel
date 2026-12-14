@@ -6,9 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-Mapeocolumna no guardael par de columnas en entrada y salida, soluciona
-
-[Contexto de captura]: La pantalla muestra la lista de MapeoColumnas con una fila llamada «columna1» y acciones para editar o eliminar. Las columnas COLUMNA_ENTRADA y COLUMNA_SALIDA aparecen vacías, aunque deberían mostrar el par guardado. El usuario indica que el mapeo no guarda esas columnas y pide corregir el guardado para que entrada y salida persistan y se muestren correctamente.
+MapeoColumna aun no guarda columna entrada y salida, solucionemos ese problema
 
 ## Mode
 

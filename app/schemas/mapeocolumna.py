@@ -1,20 +1,29 @@
-from pydantic import BaseModel, EmailStr
 from datetime import datetime
 from typing import Optional
 
-class MapeoColumnaBase(BaseModel):
-    nombre: str
+from pydantic import BaseModel
 
-class MapeoColumnaCreate(MapeoColumnaBase):
-    pass
+
+class MapeoColumnaCreate(BaseModel):
+    nombre: str
+    columna_entrada: Optional[str] = None
+    columna_salida: Optional[str] = None
+
 
 class MapeoColumnaUpdate(BaseModel):
     nombre: Optional[str] = None
+    columna_entrada: Optional[str] = None
+    columna_salida: Optional[str] = None
 
-class MapeoColumnaResponse(MapeoColumnaBase):
+
+class MapeoColumnaResponse(BaseModel):
     id: int
+    nombre: str
+    columna_entrada: Optional[str] = None
+    columna_salida: Optional[str] = None
     activo: bool
-    creado_en: datetime
+    creado_en: Optional[datetime] = None
+    actualizado_en: Optional[datetime] = None
 
     class Config:
-        from_attributes = True
+        orm_mode = True
