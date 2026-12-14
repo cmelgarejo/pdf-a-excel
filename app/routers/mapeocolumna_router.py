@@ -51,8 +51,8 @@ def get_all(
     """Lista los registros, creando campos faltantes en bases ya existentes."""
     asegurar_columna_numero_grilla(db)
     resultado = db.execute(text(
-        "SELECT id, nombre, columna_entrada, columna_salida, numero_grilla "
-        "FROM mapeocolumnas ORDER BY id"
+        "SELECT id, nombre, columna_entrada, columna_salida, numero_grilla, "
+        "indice_grilla_pdf FROM mapeocolumnas ORDER BY id"
     ))
     return [dict(fila._mapping) for fila in resultado]
 

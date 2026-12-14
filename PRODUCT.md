@@ -6,9 +6,17 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-este es el pdf de input, mejoremos el parseo de grilla, hay una primero lo que se ve en el mensaje anterior, la que quiero es la que esta abajo, modifica para que podamos seleccionar esa segunda grilla, usar el indice de grillas en un pdf es lo mejor? hay mejor forma?
+Quiero mejorar cómo elegimos la grilla al procesar un PDF.
 
-[Contexto de captura]: El PDF “YERBA KCL.pdf” muestra dos mapas de grilla en la parte superior izquierda; la segunda grilla, debajo de la primera, es la que se quiere seleccionar. La página contiene además un mapa de aplicación coloreado y su leyenda, junto con una tabla de reporte; el mapa grande no parece ser una grilla seleccionable del PDF. Mejorá el parseo para detectar y permitir elegir ambas grillas, incluida la segunda, en lugar de depender de un índice fijo. Si el PDF expone las grillas como elementos vectoriales o capas, identificarlas por su contenido y posición sería más robusto que usar solo el índice.
+Contexto: en YERBA KCL.pdf hay dos grillas chicas arriba a la izquierda; necesito usar la segunda (la de abajo), no la primera. El mapa grande coloreado y la tabla de reporte no son grillas seleccionables.
+
+Hoy el flujo usa un índice de grilla (numero_grilla / indice_grilla_pdf) y pdfplumber extract_tables en app/services/pdf_service.py. Revisá ese service, documento_router (procesar) y el formulario de MapeoColumna si hace falta en UI.
+
+Objetivo:
+- Poder seleccionar de forma fiable la 2.ª grilla (índice 2 está bien si el orden es estable; mejor si podés usar posición en la página para no confundir grillas con otras tablas).
+- No romper PDFs donde solo hay una grilla.
+
+Si tenés el PDF de muestra en uploads, probá procesar con numero_grilla=2 y dejá el cambio en código (no solo documentación). Si no podés probar sin el archivo, decime qué falta subir.
 
 ## Mode
 
