@@ -6,33 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-tenemos un error ahora  asi
-
-```
-DocumentoList.jsx:44 
- POST http://localhost:8001/api/v1/documentos/1/procesar net::ERR_FAILED
-(anónimas)	@	DocumentoList.jsx:44
-(anónimas)	@	DocumentoList.jsx:112
-callCallback	@	react-dom.development.js:4164
-invokeGuardedCallbackDev	@	react-dom.development.js:4213
-invokeGuardedCallback	@	react-dom.development.js:4277
-invokeGuardedCallbackAndCatchFirstError	@	react-dom.development.js:4291
-executeDispatch	@	react-dom.development.js:9041
-processDispatchQueueItemsInOrder	@	react-dom.development.js:9073
-processDispatchQueue	@	react-dom.development.js:9086
-dispatchEventsForPlugins	@	react-dom.development.js:9097
-(anónimas)	@	react-dom.development.js:9288
-batchedUpdates$1	@	react-dom.development.js:26179
-batchedUpdates	@	react-dom.development.js:3991
-dispatchEventForPluginEventSystem	@	react-dom.development.js:9287
-dispatchEventWithEnableCapturePhaseSelectiveHydrationWithoutDiscreteEventReplay	@	react-dom.development.js:6465
-dispatchEvent	@	react-dom.development.js:6457
-dispatchDiscreteEvent
-```
-```
-```
-
-ayuda a solucionar fijate logs de ejecucion de docker
+el sistema aun no guarda el archivo PDF cuando lo adjunto, soluciona
 
 ## Mode
 
