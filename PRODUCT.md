@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-el sistema aun no guarda el archivo PDF cuando lo adjunto, soluciona
+seguro? el docker compose deberia tener donde se guarda
 
 ## Mode
 
