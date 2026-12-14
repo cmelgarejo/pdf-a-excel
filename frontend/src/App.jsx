@@ -126,7 +126,7 @@ export default function App() {
         ) : (
           <Formulario
             item={itemEditando}
-            onGuardar={volverALista}
+            onGuardado={volverALista}
             onCancelar={volverALista}
           />
         )}

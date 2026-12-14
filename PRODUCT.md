@@ -6,7 +6,10 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-observa el log de docker de nuevo al trtar de editar un mapeo da error
+el form tiene un error "onGuardado is not a function" 
+soluciona
+
+📎 captura-20261214051215.png
 
 ## Mode
 
