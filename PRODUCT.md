@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-hay un error en el api backend, fijate logs de docker corriendo ahora y soluciona
+aun tenemos errores en el backend, revisa y soluciona
 
 ## Mode
 

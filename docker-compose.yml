@@ -9,6 +9,9 @@ services:
       - "8001:8000"
     env_file: .env
     environment:
+      # Dentro del contenedor, localhost apunta al propio contenedor, no a Postgres.
+      # Usar el nombre del servicio de Compose evita fallos de conexión al iniciar.
+      DATABASE_URL: "postgresql://postgres:postgres@db:5432/aea2000b_c8eb_4292_9075_6fbd535da763"
       # Permitir los orígenes locales del frontend en desarrollo y Docker.
       # `environment` prevalece sobre `env_file`, así que esta configuración
       # también funciona si el .env local no declara estos valores.
