@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-el sistema no guarda los archivos subidos, podemos arreglar?
+fijate logs de backend, no levanto el backend ayudame a solucionar
 
 ## Mode
 
