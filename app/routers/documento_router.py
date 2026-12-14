@@ -6,7 +6,7 @@ import uuid
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query, HTTPException, UploadFile, File, Form
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -24,6 +24,7 @@ router = APIRouter(
 )
 
 TIPOS_PERMITIDOS = {".pdf", ".xls", ".xlsx"}
+MIME_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 def get_service(db: Session = Depends(get_db)):
@@ -45,9 +46,8 @@ def ruta_archivo_documento(nombre_archivo: Optional[str]) -> Path:
     if not nombre_archivo:
         raise HTTPException(status_code=404, detail="El documento no tiene un archivo asociado")
 
-    # La base puede contener nombres nuevos o rutas históricas completas.
     # Se conserva exclusivamente el basename para mantener la búsqueda dentro
-    # del directorio de uploads configurado.
+    # del directorio de uploads configurado, incluso con rutas históricas.
     nombre = Path(nombre_archivo).name
     ruta = directorio_subidas() / nombre
     if not ruta.is_file():
@@ -125,22 +125,32 @@ def get_by_id(id: int, service: DocumentoService = Depends(get_service)):
 
 @router.post("/{id}/procesar")
 def procesar_documento(id: int, service: DocumentoService = Depends(get_service)):
-    """Procesa el PDF asociado, leyéndolo desde UPLOAD_DIR/nombre_archivo."""
+    """Convierte el PDF del documento y transmite el Excel generado como blob."""
     documento = service.get_by_id(id)
-    ruta_pdf = ruta_archivo_documento(getattr(documento, "nombre_archivo", None))
+    ruta_pdf = ruta_archivo_documento(documento.nombre_archivo)
     if ruta_pdf.suffix.lower() != ".pdf":
-        raise HTTPException(status_code=415, detail="El archivo asociado no es un PDF")
+        raise HTTPException(status_code=415, detail="El documento asociado no es un PDF")
+
+    ruta_xlsx = directorio_subidas() / f"{ruta_pdf.stem}_{uuid.uuid4().hex}.xlsx"
     try:
-        return PDFService().procesar_pdf(ruta_pdf)
-    except FileNotFoundError:
-        raise HTTPException(status_code=404, detail="El PDF asociado no está disponible en UPLOAD_DIR")
+        PDFService.convertir_a_xlsx(ruta_pdf, ruta_xlsx)
+    except Exception as error:
+        ruta_xlsx.unlink(missing_ok=True)
+        raise HTTPException(status_code=422, detail=f"No se pudo convertir el PDF: {error}") from error
 
+    def transmitir_y_limpiar():
+        try:
+            with ruta_xlsx.open("rb") as archivo:
+                while bloque := archivo.read(64 * 1024):
+                    yield bloque
+        finally:
+            ruta_xlsx.unlink(missing_ok=True)
 
-@router.get("/{id}/archivo")
-def descargar_archivo(id: int, service: DocumentoService = Depends(get_service)):
-    documento = service.get_by_id(id)
-    ruta = ruta_archivo_documento(getattr(documento, "nombre_archivo", None))
-    return FileResponse(ruta, filename=ruta.name)
+    return StreamingResponse(
+        transmitir_y_limpiar(),
+        media_type=MIME_XLSX,
+        headers={"Content-Disposition": f'attachment; filename="{ruta_pdf.stem}.xlsx"'},
+    )
 
 
 @router.post("/", response_model=DocumentoResponse, status_code=201)
@@ -160,6 +170,13 @@ def update(
 @router.delete("/{id}")
 def delete(id: int, service: DocumentoService = Depends(get_service)):
     return service.delete(id)
+
+
+@router.get("/{id}/archivo")
+def descargar_archivo(id: int, service: DocumentoService = Depends(get_service)):
+    documento = service.get_by_id(id)
+    ruta = ruta_archivo_documento(documento.nombre_archivo)
+    return FileResponse(ruta, filename=ruta.name)
 
 
 __all__ = ["router"]

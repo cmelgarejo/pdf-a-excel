@@ -6,9 +6,10 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-Revisá el flujo POST /documentos/{id}/procesar: debe leer el PDF desde la ruta en nombre_archivo (UPLOAD_DIR /app/uploads).
-Si hay mismatch de rutas o 404, arreglalo en documento_router y pdf_service.
-Verificá con el archivo de71c28d… en uploads.
+En POST /documentos/{id}/procesar restaurá la conversión PDF→Excel:
+PDFService.convertir_a_xlsx con pdfplumber y openpyxl, resolver ruta con basename bajo UPLOAD_DIR,
+y StreamingResponse application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.
+No reemplaces el procesamiento por JSON {archivo, ruta}. El FE DocumentoList.jsx espera un blob .xlsx.
 
 ## Mode
 
