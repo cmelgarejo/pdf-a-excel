@@ -6,20 +6,40 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-Al procesar un PDF con POST /{id}/procesar, los MapeoColumna activos no están cumpliendo lo que necesito cuando en columna entrada uso el nombre de una columna de la grilla (no solo letra o número). En el Excel de salida a veces aparece el encabezado de columna salida, pero no los valores de la columna origen, o sale contenido de otra grilla del mismo PDF.
+agrega a plan: El criterio de aceptación del XLSX es solo columna_loca y R0:27/4/2026, sin Dosis recomendada. Además: Contexto: El run e6bd6ef8da4f5479 y los cambios en mapeocolumna.py / pdf_service acercaron el resultado, pero el Excel generado al procesar YERBA KCL.pdf todavía no cumple el criterio de producto.
 
-Los PDFs que usamos (por ejemplo YERBA KCL.pdf) tienen tablas con filas vacías o de título antes del encabezado, y encabezados en más de una fila (el nombre lógico de la columna queda partido). La grilla correcta la configuro con el índice de grilla en el mapeo; el fallo está en cómo se elige la grilla, cómo se resuelve columna_entrada por nombre y cómo se escriben los datos en el XLSX.
+Problema actual
 
-Revisá el flujo completo desde la carga de mapeos hasta el archivo generado (pdf_service y la lógica de mapeo en model/servicio que corresponda) y corregilo para que:
+1. Con un único MapeoColumna activo (columna entrada = Conjunto de datos, columna salida = columna_loca, grilla = 4 en el formulario), el XLSX incluye contenido de otras grillas (por ejemplo “Dosis recomendada”) además de la columna mapeada. Solo debería exportarse lo definido por los mapeos activos (o al menos solo la grilla del mapeo), no todas las tablas del PDF en la misma hoja.
 
-columna_entrada por nombre resuelva de forma fiable contra la grilla extraída (normalización razonable; no tratar un nombre como letras de columna Excel).
-Si el encabezado no está solo en la primera fila de la tabla, el parseo lo contemple (encabezado multi-fila o detección de fila de encabezado).
-Al procesar con un mapeo activo, el resultado refleje esa grilla y esa columna, no otra tabla del PDF.
-Columna salida = mismos datos que la columna origen en cada fila de datos, no solo el título.
-Criterio de aceptación (archivo de prueba en uploads: YERBA KCL.pdf):
-Con un mapeo activo con índice de grilla apuntando a la tabla de prescripción (la que tiene Conjunto / de datos y el dato R0:27/4/2026), columna entrada = Conjunto de datos (sin comillas en el formulario) y columna salida = columna_loca, el Excel debe tener una columna llamada columna_loca y en la primera fila de datos el valor R0:27/4/2026. No debe quedarse solo “Dosis recomendada” u otro texto de una grilla distinta.
+2. indice_grilla_pdf: en el formulario el índice es 1-based (grilla 4 = cuarta tabla). El código no debe exigir guardar 3 en BD para que funcione la grilla 4, ni tratar 4 como índice 0-based y quedar fuera de rango (antes eso hacía fallback y volcaba todo el PDF).
 
-Probá procesando ese PDF con el mapeo configurado así. No modifiques CRUD ni endpoints que no hagan falta para el procesamiento.
+3. La lógica de encabezado multi-fila y copia por nombre va bien (ya se obtiene R0:27/4/2026 en columna_loca), pero hay que cerrar la salida del Excel y el contrato del índice de grilla.
+
+Objetivo
+
+Ajustar solo el procesamiento PDF → XLSX (POST /{id}/procesar, pdf_service, aplicar_mapeos_a_grillas o equivalente) para que:
+
+- Con mapeos activos que especifican grilla, el Excel refleje únicamente esas grillas/columnas mapeadas, sin mezclar “Dosis recomendada” ni tablas vacías.
+- indice_grilla_pdf signifique lo mismo en UI, API y motor (1-based, alineado al formulario).
+- Si un mapeo no puede aplicarse (grilla inexistente, columna no resuelta), devolver error explícito; no volcar silenciosamente todas las grillas.
+
+Criterio de aceptación
+
+Archivo de prueba: YERBA KCL.pdf en uploads. Mapeo activo: grilla 4, entrada Conjunto de datos, salida columna_loca.
+
+El .xlsx resultante debe tener solo (como mínimo):
+
+columna_loca
+R0:27/4/2026
+
+Sin filas de otras grillas antes ni después. Opcional: omitir filas de resumen vacías si la última fila no aporta dato.
+
+Probá procesando ese PDF tras el cambio. No modificar CRUD ni endpoints ajenos al procesamiento.
+
+El criterio de aceptación del XLSX es solo columna_loca y R0:27/4/2026, sin Dosis recomendada
+
+14/12/2026, 01:21 p.m.
 
 ## Mode
 
