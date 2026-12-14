@@ -1,13 +1,12 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers import documento_router, auth_router
-from app.database import engine, Base, asegurar_columnas_faltantes
+from app.database import engine, Base
 from app.core.config import settings
 from app.core.inicializar import crear_admin_inicial
 from app.routers.mapeocolumna_router import router as mapeocolumna_router
 
 Base.metadata.create_all(bind=engine)
-asegurar_columnas_faltantes()
 
 # Crea el primer administrador si no hay ninguno. Sin esto el sistema saldría
 # cerrado para siempre: hace falta un admin para crear usuarios y un usuario
