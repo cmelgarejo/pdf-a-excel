@@ -9,6 +9,8 @@ class MapeoColumna(Base):
     nombre = Column(String, nullable=False)
     columna_entrada = Column(String)
     columna_salida = Column(String)
+    indice_grilla_pdf = Column(Integer)
+    numero_grilla = Column(Integer)
     activo = Column(Boolean, default=True)
     creado_en = Column(DateTime(timezone=True), server_default=func.now())
     actualizado_en = Column(DateTime(timezone=True), onupdate=func.now())

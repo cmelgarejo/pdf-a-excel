@@ -6,10 +6,6 @@ export default function MapeoColumnaList({ onNuevo, onEditar, filtro }) {
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState(null)
 
-  // El filtro llega del asistente ("mostrame los turnos de agosto"). Se
-  // recarga la lista cada vez que cambia, y cuando está activo se muestra
-  // qué se está filtrando con un botón para volver a ver todo: si no, el
-  // usuario ve una lista incompleta sin saber por qué.
   useEffect(() => {
     cargarLista()
   }, [filtro])
@@ -67,8 +63,9 @@ export default function MapeoColumnaList({ onNuevo, onEditar, filtro }) {
             <thead>
               <tr>
                 <th>nombre</th>
-            <th>columna_entrada</th>
-            <th>columna_salida</th>
+                <th>columna_entrada</th>
+                <th>columna_salida</th>
+                <th>índice de grilla PDF</th>
                 <th style={{ textAlign: 'right' }}>Acciones</th>
               </tr>
             </thead>
@@ -76,8 +73,9 @@ export default function MapeoColumnaList({ onNuevo, onEditar, filtro }) {
               {items.map(item => (
                 <tr key={item.id}>
                   <td>{item.nombre}</td>
-              <td>{item.columna_entrada}</td>
-              <td>{item.columna_salida}</td>
+                  <td>{item.columna_entrada}</td>
+                  <td>{item.columna_salida}</td>
+                  <td>{item.indice_grilla_pdf ?? ''}</td>
                   <td>
                     <div className="nx-acciones">
                       <button className="nx-btn sm" onClick={() => onEditar(item)}>Editar</button>
