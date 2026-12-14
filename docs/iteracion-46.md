@@ -1,30 +1,84 @@
 # Iteración 46
 
-- **Run:** `41af5a141035fd28`
-- **Fecha:** 2026-12-14T02:00:00
+- **Run:** `9cf8fd2b9a2dda4c`
+- **Fecha:** 2026-12-14T09:22:49
 - **Veredicto:** pass
-- **Huella:** `f7d4fc0d96372cce7b96d90a7a695026c69c32ad6ca7d4b2c5655848d1aee4de`
+- **Huella:** `2045a9367b62ad8501a008cd5766869b3af8238fb7a26e90a02a81561f7e4a67`
 
 ## Pedido
 
-aun tenemos errores en el backend, revisa y soluciona
+Al procesar un documento (POST /{id}/procesar), quiero usar el índice de grilla del MapeoColumna.
+
+En documento_router: leer indice_grilla_pdf / numero_grilla del mapeo del documento y pasarlo a PDFService.convertir_a_xlsx.
+
+En pdf_service: usar ese índice (1-based) para elegir la grilla correcta al parsear el PDF.
+
+Revisá app/routers/documento_router.py y app/services/pdf_service.py.
 
 ## Plan aprobado
 
-- Obtener el contenido actual de las rutas existentes del backend: app/routers/documento_router.py, app/routers/mapeocolumna_router.py y app/routers/auth_router.py, además de los logs o la traza que reproduce el error.
-- Reproducir el fallo y localizar su causa en el código disponible, sin cambiar rutas o comportamiento no relacionados.
-- Aplicar un parche acotado en el archivo existente que contenga el defecto; si la causa requiere modificar un archivo backend distinto, confirmar que ese archivo existe antes de incluirlo en el cambio.
-- Ejecutar una comprobación pertinente del backend y volver a reproducir el caso para confirmar que el error quedó resuelto.
+- Generar esqueleto CRUD del pedido
+
+Paths previstos: `app/services/pdf_service.py`, `app/routers/documento_router.py`
 
 ## Paths tocados
 
-- `docker-compose.yml`
+- `app/services/pdf_service.py`
 
 ## Skills cargados
 
 | Skill | SHA-256 |
 |---|---|
 | `pstack` | `b65ac2aa526d…` |
+| `pstack` | `b65ac2aa526d…` |
+| `caveman` | `f9c83a2b20fc…` |
+| `impeccable` | `e48a64f239f8…` |
+| `pstack` | `b65ac2aa526d…` |
+| `pstack` | `b65ac2aa526d…` |
+| `caveman` | `f9c83a2b20fc…` |
+| `impeccable` | `e48a64f239f8…` |
+| `pstack` | `b65ac2aa526d…` |
+| `caveman` | `f9c83a2b20fc…` |
+| `impeccable` | `e48a64f239f8…` |
+| `pstack` | `b65ac2aa526d…` |
+| `pstack` | `b65ac2aa526d…` |
+| `caveman` | `f9c83a2b20fc…` |
+| `impeccable` | `e48a64f239f8…` |
+| `pstack` | `b65ac2aa526d…` |
+| `caveman` | `f9c83a2b20fc…` |
+| `impeccable` | `e48a64f239f8…` |
+| `pstack` | `b65ac2aa526d…` |
+| `caveman` | `f9c83a2b20fc…` |
+| `impeccable` | `e48a64f239f8…` |
+| `pstack` | `b65ac2aa526d…` |
+| `caveman` | `f9c83a2b20fc…` |
+| `impeccable` | `e48a64f239f8…` |
+| `pstack` | `b65ac2aa526d…` |
+| `caveman` | `f9c83a2b20fc…` |
+| `impeccable` | `e48a64f239f8…` |
+| `pstack` | `b65ac2aa526d…` |
+| `caveman` | `f9c83a2b20fc…` |
+| `impeccable` | `e48a64f239f8…` |
+| `pstack` | `b65ac2aa526d…` |
+| `caveman` | `f9c83a2b20fc…` |
+| `impeccable` | `e48a64f239f8…` |
+| `pstack` | `b65ac2aa526d…` |
+| `pstack` | `b65ac2aa526d…` |
+| `caveman` | `f9c83a2b20fc…` |
+| `impeccable` | `e48a64f239f8…` |
+| `pstack` | `b65ac2aa526d…` |
+| `caveman` | `f9c83a2b20fc…` |
+| `impeccable` | `e48a64f239f8…` |
+| `pstack` | `b65ac2aa526d…` |
+| `caveman` | `f9c83a2b20fc…` |
+| `impeccable` | `e48a64f239f8…` |
+| `pstack` | `b65ac2aa526d…` |
+| `caveman` | `f9c83a2b20fc…` |
+| `impeccable` | `e48a64f239f8…` |
+| `pstack` | `b65ac2aa526d…` |
+| `pstack` | `b65ac2aa526d…` |
+| `caveman` | `f9c83a2b20fc…` |
+| `impeccable` | `e48a64f239f8…` |
 | `pstack` | `b65ac2aa526d…` |
 | `caveman` | `f9c83a2b20fc…` |
 | `impeccable` | `e48a64f239f8…` |

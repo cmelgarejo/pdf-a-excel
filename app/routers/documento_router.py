@@ -7,6 +7,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse, StreamingResponse
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -46,8 +47,6 @@ def ruta_archivo_documento(nombre_archivo: Optional[str]) -> Path:
     if not nombre_archivo:
         raise HTTPException(status_code=404, detail="El documento no tiene un archivo asociado")
 
-    # Se conserva exclusivamente el basename para mantener la búsqueda dentro
-    # del directorio de uploads configurado, incluso con rutas históricas.
     nombre = Path(nombre_archivo).name
     ruta = directorio_subidas() / nombre
     if not ruta.is_file():
@@ -119,11 +118,6 @@ def obtener_documento(id: int, service: DocumentoService = Depends(get_service))
     return service.get_by_id(id)
 
 
-@router.post("/", response_model=DocumentoResponse, status_code=201)
-def crear_documento(data: DocumentoCreate, service: DocumentoService = Depends(get_service)):
-    return service.create(data)
-
-
 @router.put("/{id}", response_model=DocumentoResponse)
 def actualizar_documento(
     id: int,
@@ -138,36 +132,53 @@ def eliminar_documento(id: int, service: DocumentoService = Depends(get_service)
     return service.delete(id)
 
 
-@router.get("/{id}/descargar")
-def descargar_documento(id: int, service: DocumentoService = Depends(get_service)):
+@router.get("/{id}/archivo")
+def descargar_archivo(id: int, service: DocumentoService = Depends(get_service)):
     documento = service.get_by_id(id)
     ruta = ruta_archivo_documento(documento.nombre_archivo)
     return FileResponse(ruta, filename=ruta.name)
 
 
 @router.post("/{id}/procesar")
-def procesar_documento(id: int, service: DocumentoService = Depends(get_service)):
+def procesar_documento(
+    id: int,
+    db: Session = Depends(get_db),
+    service: DocumentoService = Depends(get_service),
+):
     documento = service.get_by_id(id)
     ruta_pdf = ruta_archivo_documento(documento.nombre_archivo)
     if ruta_pdf.suffix.lower() != ".pdf":
-        raise HTTPException(status_code=400, detail="El documento debe ser un PDF")
+        raise HTTPException(status_code=400, detail="El documento debe ser un archivo PDF")
 
-    ruta_xlsx = directorio_subidas() / f"{ruta_pdf.stem}.xlsx"
-    PDFService.convertir_a_xlsx(str(ruta_pdf), str(ruta_xlsx))
+    # El mapeo define qué grilla del PDF se debe procesar. Se consultan ambos
+    # nombres de campo para compatibilidad con mapeos guardados anteriormente.
+    try:
+        mapeo = db.execute(text(
+            "SELECT indice_grilla_pdf, numero_grilla "
+            "FROM mapeocolumnas ORDER BY id LIMIT 1"
+        )).mappings().first()
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="No se pudo obtener el mapeo de columnas")
 
-    def iterar_archivo():
-        try:
-            with ruta_xlsx.open("rb") as archivo:
-                while bloque := archivo.read(64 * 1024):
-                    yield bloque
-        finally:
-            ruta_xlsx.unlink(missing_ok=True)
+    indice_grilla_pdf = None
+    if mapeo:
+        indice_grilla_pdf = mapeo.get("indice_grilla_pdf")
+        if indice_grilla_pdf is None:
+            indice_grilla_pdf = mapeo.get("numero_grilla")
 
-    return StreamingResponse(
-        iterar_archivo(),
+    ruta_xlsx = ruta_pdf.with_suffix(".xlsx")
+    try:
+        PDFService.convertir_a_xlsx(
+            ruta_pdf,
+            ruta_xlsx,
+            indice_grilla_pdf=indice_grilla_pdf,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+    return FileResponse(
+        ruta_xlsx,
         media_type=MIME_XLSX,
-        headers={"Content-Disposition": f'attachment; filename="{ruta_xlsx.name}"'},
+        filename=ruta_xlsx.name,
     )
-
-
-__all__ = ["router"]
