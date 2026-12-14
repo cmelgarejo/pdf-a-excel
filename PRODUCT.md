@@ -6,10 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-el form tiene un error "onGuardado is not a function" 
-soluciona
-
-📎 captura-20261214051215.png
+no guarda el valor de indice de grilla cuando pongo guardar, porfa verifica que sucede y haz solucion
 
 ## Mode
 

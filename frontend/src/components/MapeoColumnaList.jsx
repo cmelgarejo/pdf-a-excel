@@ -75,7 +75,7 @@ export default function MapeoColumnaList({ onNuevo, onEditar, filtro }) {
                   <td>{item.nombre}</td>
                   <td>{item.columna_entrada}</td>
                   <td>{item.columna_salida}</td>
-                  <td>{item.indice_grilla_pdf ?? ''}</td>
+                  <td>{item.numero_grilla ?? item.indice_grilla_pdf ?? ''}</td>
                   <td>
                     <div className="nx-acciones">
                       <button className="nx-btn sm" onClick={() => onEditar(item)}>Editar</button>

@@ -1,9 +1,15 @@
 import { useState } from 'react'
 import * as api from '../api/mapeocolumnaApi.js'
 
-
 export default function MapeoColumnaForm({ item, onGuardado, onCancelar }) {
-  const [form, setForm] = useState({ nombre: item?.nombre || '', columna_entrada: item?.columna_entrada || '', columna_salida: item?.columna_salida || '', indice_grilla_pdf: item?.indice_grilla_pdf ?? '' })
+  // La API persiste este campo como numero_grilla. También aceptamos el nombre
+  // anterior al cargar registros para que los existentes sigan editándose.
+  const [form, setForm] = useState({
+    nombre: item?.nombre || '',
+    columna_entrada: item?.columna_entrada || '',
+    columna_salida: item?.columna_salida || '',
+    numero_grilla: item?.numero_grilla ?? item?.indice_grilla_pdf ?? '',
+  })
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState(null)
 
@@ -12,9 +18,16 @@ export default function MapeoColumnaForm({ item, onGuardado, onCancelar }) {
     setGuardando(true)
     setError(null)
     try {
+      const valor = form.numero_grilla === '' ? null : Number(form.numero_grilla)
+      if (valor !== null && (!Number.isInteger(valor) || valor < 1)) {
+        throw new Error('El índice de grilla debe ser un número entero mayor o igual a 1.')
+      }
+
       const data = {
-        ...form,
-        indice_grilla_pdf: form.indice_grilla_pdf === '' ? null : Number(form.indice_grilla_pdf),
+        nombre: form.nombre,
+        columna_entrada: form.columna_entrada,
+        columna_salida: form.columna_salida,
+        numero_grilla: valor,
       }
       if (item) {
         await api.actualizar(item.id, data)
@@ -51,8 +64,8 @@ export default function MapeoColumnaForm({ item, onGuardado, onCancelar }) {
             <input id="columna_salida" type="text" value={form.columna_salida} onChange={e => setForm({ ...form, columna_salida: e.target.value })} />
           </div>
           <div className="nx-field">
-            <label htmlFor="indice_grilla_pdf">índice de grilla PDF</label>
-            <input id="indice_grilla_pdf" type="number" min="1" step="1" value={form.indice_grilla_pdf} onChange={e => setForm({ ...form, indice_grilla_pdf: e.target.value })} />
+            <label htmlFor="numero_grilla">índice de grilla PDF</label>
+            <input id="numero_grilla" type="number" min="1" step="1" value={form.numero_grilla} onChange={e => setForm({ ...form, numero_grilla: e.target.value })} />
           </div>
 
           <div className="nx-btnrow">
