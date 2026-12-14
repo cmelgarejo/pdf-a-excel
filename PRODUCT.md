@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-app/routers/documento_router.py POST /{id}/procesar debe usar PDFService.convertir_a_xlsx(ruta_pdf, ruta_xlsx) y StreamingResponse como en iter 37. Eliminá convertir_pdf_a_excel y el monkeypatch de Cell.check_string. No toques pdf_service (ya sanitiza).
+ahora necesito que nuestro mapeo pueda indicar que grilla del pdf debe procesar, como decir 1,2 o 3 en el orden del pdf
 
 ## Mode
 

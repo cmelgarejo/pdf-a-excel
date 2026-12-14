@@ -1,7 +1,7 @@
 # aea2000b-c8eb-4292-9075-6fbd535da763
 
 Sistema generado por Nuxflow el 14/12/2026.
-Iteración **41** · run `7eb95eabc4bda65c`.
+Iteración **42** · run `26a724c3c3166147`.
 
 Este archivo es una **proyección** del ledger (`arquitectura.json`).
 El diario de fábrica es la fuente de verdad del proceso.
@@ -55,6 +55,7 @@ docker compose up -d --build
 | `nombre` | str |
 | `columna_entrada` | str |
 | `columna_salida` | str |
+| `numero_grilla` | str |
 
 **Dónde está el código:**
 

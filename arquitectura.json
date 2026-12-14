@@ -19,7 +19,8 @@
       "campos": [
         "nombre",
         "columna_entrada",
-        "columna_salida"
+        "columna_salida",
+        "numero_grilla"
       ],
       "archivo_principal": "app/models/mapeocolumna.py"
     }
@@ -27,9 +28,9 @@
   "creado_en": "2026-12-13T17:34:28.754503",
   "actualizado_en": "2026-12-13T17:34:28.756689",
   "token_asistente": "LDuSHGiVfHRfTbsKFNe_nW-YI7dpP_eh",
-  "iteracion": 41,
-  "run_id": "7eb95eabc4bda65c",
-  "tree_sha256": "d411e5770371bb18b8e128357e801bfa0e3e490b94121b63280c4cc0bbc0387f",
-  "parent_tree_sha256": "14928871ac9648b4cee73f301edc814001cc31b9521015b5ad877a04008977b7",
+  "iteracion": 42,
+  "run_id": "26a724c3c3166147",
+  "tree_sha256": "56e09d939189f29b019b3cb944bedeb83ee37df94b80db7fa8b3d867199f9f83",
+  "parent_tree_sha256": "ecee1a6a552cd7aee51ce6d75b00251331f54d679fa655f0ec021d33d72059a1",
   "nombre_api": "api.procesar"
 }
