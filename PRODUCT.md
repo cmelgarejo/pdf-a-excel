@@ -6,7 +6,9 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-no guarda el valor de indice de grilla cuando pongo guardar, porfa verifica que sucede y haz solucion
+este es el pdf de input, mejoremos el parseo de grilla, hay una primero lo que se ve en el mensaje anterior, la que quiero es la que esta abajo, modifica para que podamos seleccionar esa segunda grilla, usar el indice de grillas en un pdf es lo mejor? hay mejor forma?
+
+[Contexto de captura]: El PDF “YERBA KCL.pdf” muestra dos mapas de grilla en la parte superior izquierda; la segunda grilla, debajo de la primera, es la que se quiere seleccionar. La página contiene además un mapa de aplicación coloreado y su leyenda, junto con una tabla de reporte; el mapa grande no parece ser una grilla seleccionable del PDF. Mejorá el parseo para detectar y permitir elegir ambas grillas, incluida la segunda, en lugar de depender de un índice fijo. Si el PDF expone las grillas como elementos vectoriales o capas, identificarlas por su contenido y posición sería más robusto que usar solo el índice.
 
 ## Mode
 
