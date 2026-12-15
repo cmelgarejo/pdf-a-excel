@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import List
 
@@ -11,6 +12,33 @@ from app.core.security import hash_password, verify_password, create_access_toke
 from app.core.dependencias import usuario_actual, exigir_admin
 
 router = APIRouter(prefix="/auth", tags=["Autenticación"])
+
+
+class PIKeyRequest(BaseModel):
+    pi_key: str
+
+
+@router.get("/pi-key")
+def obtener_pi_key(usuario: AuthUsuario = Depends(usuario_actual)):
+    """Devuelve la PI key persistida para el usuario autenticado."""
+    return {"pi_key": usuario.pi_key or "", "configurado": bool(usuario.pi_key)}
+
+
+@router.put("/pi-key")
+def guardar_pi_key(
+    datos: PIKeyRequest,
+    db: Session = Depends(get_db),
+    usuario: AuthUsuario = Depends(usuario_actual),
+):
+    """Guarda la PI key en la cuenta del usuario autenticado."""
+    clave = datos.pi_key.strip()
+    if not clave:
+        raise HTTPException(status_code=400, detail="La PI key no puede estar vacía")
+    usuario.pi_key = clave
+    db.add(usuario)
+    db.commit()
+    db.refresh(usuario)
+    return {"configurado": True}
 
 
 @router.post("/login", response_model=RespuestaLogin)

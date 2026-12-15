@@ -5,28 +5,46 @@ import MapeoColumnaList from './components/MapeoColumnaList.jsx'
 import MapeoColumnaForm from './components/MapeoColumnaForm.jsx'
 import ChatNavegacion from './components/ChatNavegacion.jsx'
 import Login from './components/Login.jsx'
-import { verificarSesion, salir } from './api/sesion'
+import { verificarSesion, salir, headersAuth } from './api/sesion'
 
 function OpenAIConnector() {
   const [apiKey, setApiKey] = useState('')
   const [mensaje, setMensaje] = useState('')
   const [guardando, setGuardando] = useState(false)
+  const [cargando, setCargando] = useState(true)
+
+  useEffect(() => {
+    const base = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\\/$/, '')
+    fetch(`${base}/api/v1/auth/pi-key`, { headers: { ...headersAuth() } })
+      .then(async respuesta => {
+        const cuerpo = await respuesta.json().catch(() => null)
+        if (!respuesta.ok) throw new Error(cuerpo?.detail || 'No se pudo recuperar la PI key')
+        setApiKey(cuerpo?.pi_key || '')
+        if (cuerpo?.configurado) setMensaje('PI key recuperada de la base de datos.')
+      })
+      .catch(error => setMensaje(error.message))
+      .finally(() => setCargando(false))
+  }, [])
 
   async function guardar(evento) {
     evento.preventDefault()
     setGuardando(true)
     setMensaje('')
     try {
-      const base = import.meta.env.VITE_API_URL || ''
-      const respuesta = await fetch(`${base}/documentos/conector-openai`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ api_key: apiKey }),
+      const base = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '')
+      const respuesta = await fetch(`${base}/api/v1/auth/pi-key`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...headersAuth() },
+        body: JSON.stringify({ pi_key: apiKey }),
       })
-      if (!respuesta.ok) throw new Error('No se pudo guardar la configuración')
-      setApiKey('')
-      setMensaje('API key configurada para esta sesión del servidor.')
+      const cuerpo = await respuesta.json().catch(() => null)
+      if (!respuesta.ok) {
+        throw new Error(cuerpo?.detail || cuerpo?.message || 'No se pudo guardar la configuración')
+      }
+      if (cuerpo?.configurado !== true) {
+        throw new Error('El servidor no confirmó que guardó la PI key')
+      }
+      setMensaje('PI key guardada en la base de datos y asociada a tu usuario.')
     } catch (error) {
       setMensaje(error.message)
     } finally {
@@ -35,9 +53,9 @@ function OpenAIConnector() {
   }
 
   return <form onSubmit={guardar}>
-    <label htmlFor="openai-api-key">API key</label>
-    <input id="openai-api-key" type="password" autoComplete="new-password" value={apiKey} onChange={e => setApiKey(e.target.value)} required style={{ display: 'block', width: '100%', margin: '8px 0 12px' }} />
-    <button className="nx-button" type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Configurar conector'}</button>
+    <label htmlFor="openai-api-key">PI key</label>
+    <input id="openai-api-key" type="password" autoComplete="new-password" value={apiKey} onChange={e => setApiKey(e.target.value)} required disabled={cargando} style={{ display: 'block', width: '100%', margin: '8px 0 12px' }} />
+    <button className="nx-button" type="submit" disabled={guardando || cargando}>{cargando ? 'Recuperando…' : guardando ? 'Guardando…' : 'Guardar PI key'}</button>
     {mensaje && <p role="status">{mensaje}</p>}
   </form>
 }
@@ -160,7 +178,7 @@ export default function App() {
         {entidad === 'ConectorOpenAI' ? (
           <section className="nx-card" style={{ padding: 20, maxWidth: 600 }}>
             <h2>Conector OpenAI</h2>
-            <p>Configurá una API key para solicitar instrucciones visuales de detección de grillas en PDF. La clave se mantiene en memoria en el servidor y se pierde al reiniciarlo.</p>
+            <p>Configurá la PI key para solicitar instrucciones visuales de detección de grillas en PDF y procesar documentos con LLM/AI. Se guarda en la base de datos asociada a tu usuario y se recupera al volver a entrar.</p>
             <OpenAIConnector />
           </section>
         ) : vista === 'lista' ? (

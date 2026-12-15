@@ -20,5 +20,7 @@ class AuthUsuario(Base):
     password_hash = Column(String, nullable=False)
     # "admin" puede administrar usuarios; "usuario" sólo usa el sistema.
     rol = Column(String, nullable=False, default="usuario")
+    # Clave del conector OpenAI asociada a la cuenta del usuario.
+    pi_key = Column(String, nullable=True)
     activo = Column(Boolean, default=True)
     creado_en = Column(DateTime(timezone=True), server_default=func.now())

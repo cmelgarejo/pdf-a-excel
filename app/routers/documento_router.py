@@ -19,9 +19,6 @@ from app.services.documento_service import DocumentoService
 from app.services.mapeocolumna_service import MapeoColumnaService
 from app.services.pdf_service import PDFService
 
-_openai_api_key = None
-
-
 router = APIRouter(
     prefix="/documentos",
     tags=["Documentos"],
@@ -138,13 +135,15 @@ def descargar_resultado(id: int, service: DocumentoService = Depends(get_service
 
 
 @router.post("/conector-openai")
-def configurar_conector_openai(data: dict):
-    """Configura la API key en memoria; no se persiste ni se devuelve al cliente."""
-    global _openai_api_key
-    api_key = data.get("api_key", "").strip()
-    if not api_key:
-        raise HTTPException(status_code=422, detail="La API key es obligatoria")
-    _openai_api_key = api_key
+def configurar_conector_openai(
+    data: dict,
+    usuario=Depends(usuario_actual),
+):
+    """Guarda en memoria la clave usada por grillas y procesamiento LLM/AI; no la devuelve al cliente."""
+    api_key = data.get("api_key")
+    if not isinstance(api_key, str) or not api_key.strip():
+        raise HTTPException(status_code=422, detail="La API key es obligatoria y debe ser texto no vacío")
+    settings.OPENAI_API_KEY = api_key.strip()
     return {"configurado": True}
 
 
@@ -163,9 +162,9 @@ def obtener_grillas_documento(
     # incluya los encabezados normalizados, no solo el conteo de columnas.
     pdf_service = PDFService()
     grillas = pdf_service.consultar_grillas(ruta_pdf)
-    if _openai_api_key:
+    if settings.OPENAI_API_KEY:
         try:
-            instrucciones = pdf_service.generar_instrucciones_visuales(ruta_pdf, _openai_api_key)
+            instrucciones = pdf_service.generar_instrucciones_visuales(ruta_pdf, settings.OPENAI_API_KEY)
             grillas = pdf_service.aplicar_instrucciones_visuales(ruta_pdf, instrucciones, grillas)
         except Exception as error:
             # Mantener disponible la extracción convencional si el conector o
@@ -198,9 +197,9 @@ def procesar_documento(
         raise HTTPException(status_code=422, detail="No hay mapeos de columnas activos")
 
     ruta_salida = ruta_pdf.with_suffix(".xlsx")
-    if _openai_api_key:
+    if settings.OPENAI_API_KEY:
         resultado = PDFService().procesar_pdf(
-            ruta_pdf, mapeos, ruta_salida, api_key=_openai_api_key
+            ruta_pdf, mapeos, ruta_salida, api_key=settings.OPENAI_API_KEY
         )
     else:
         resultado = service.procesar_pdf(ruta_pdf, mapeos, ruta_salida)

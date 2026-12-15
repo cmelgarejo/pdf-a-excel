@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     # PDF/Excel subidos: bind-mount ./data/uploads en docker-compose.
     UPLOAD_DIR: str = "uploads"
 
+    # Clave del conector OpenAI, configurable mediante OPENAI_API_KEY en .env
+    # o en el entorno para que esté disponible al procesar solicitudes LLM/AI.
+    OPENAI_API_KEY: str = ""
+
     CORS_ORIGENES: str = "http://localhost:5175"
 
     class Config:
