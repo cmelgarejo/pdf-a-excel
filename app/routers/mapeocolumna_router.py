@@ -68,6 +68,17 @@ def get_all(
     return [dict(fila._mapping) for fila in resultado]
 
 
+@router.post("/seleccion")
+def validar_seleccion_columnas(data: dict, service: MapeoColumnaService = Depends(get_service)):
+    """Valida las columnas elegidas frente a las grillas detectadas que envía el cliente."""
+    grillas = data.get("grillas", [])
+    seleccion = data.get("seleccion", [])
+    if not isinstance(grillas, list):
+        from fastapi import HTTPException
+        raise HTTPException(status_code=422, detail="Las grillas deben ser una lista")
+    return service.guardar_columnas_seleccionadas(grillas, seleccion)
+
+
 @router.get("/{id}", response_model=MapeoColumnaResponse)
 def get_by_id(id: int, service: MapeoColumnaService = Depends(get_service)):
     return service.get_by_id(id)

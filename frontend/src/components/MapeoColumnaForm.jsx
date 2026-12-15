@@ -3,9 +3,10 @@ import * as api from '../api/mapeocolumnaApi.js'
 
 export default function MapeoColumnaForm({ item, onGuardado, onCancelar }) {
   // Se mantiene compatibilidad con registros anteriores que usaban numero_grilla.
+  const editando = item?.id != null
   const [form, setForm] = useState({
     nombre: item?.nombre || '',
-    columna_entrada: item?.columna_entrada || '',
+    columna_entrada: item?.columna_entrada || item?.encabezado || '',
     columna_salida: item?.columna_salida || '',
     indice_grilla_pdf: item?.indice_grilla_pdf ?? item?.numero_grilla ?? '',
   })
@@ -28,7 +29,7 @@ export default function MapeoColumnaForm({ item, onGuardado, onCancelar }) {
         columna_salida: form.columna_salida,
         indice_grilla_pdf: valor,
       }
-      if (item) {
+      if (editando) {
         await api.actualizar(item.id, data)
       } else {
         await api.crear(data)
@@ -45,7 +46,7 @@ export default function MapeoColumnaForm({ item, onGuardado, onCancelar }) {
     <form onSubmit={handleSubmit}>
       <div className="nx-card">
         <div className="nx-card-head">
-          <h2>{item ? 'Editar' : 'Nuevo'} MapeoColumna</h2>
+          <h2>{editando ? 'Editar' : 'Nuevo'} MapeoColumna</h2>
         </div>
         <div className="nx-card-body">
           {error && <div className="nx-error">{error}</div>}
@@ -58,6 +59,9 @@ export default function MapeoColumnaForm({ item, onGuardado, onCancelar }) {
             <label htmlFor="columna_entrada">columna entrada</label>
             <input id="columna_entrada" type="text" value={form.columna_entrada} onChange={e => setForm({ ...form, columna_entrada: e.target.value })} />
           </div>
+          {item?.encabezado != null && (
+            <p role="status">Columna seleccionada: {item.encabezado || item.columna_entrada || '(sin encabezado)'}</p>
+          )}
           <div className="nx-field">
             <label htmlFor="columna_salida">columna salida</label>
             <input id="columna_salida" type="text" value={form.columna_salida} onChange={e => setForm({ ...form, columna_salida: e.target.value })} />

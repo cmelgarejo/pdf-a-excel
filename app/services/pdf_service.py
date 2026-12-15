@@ -4,7 +4,7 @@ import pdfplumber
 from fastapi import HTTPException
 from openpyxl import Workbook
 
-from app.models.mapeocolumna import aplicar_mapeos_a_grillas
+from app.models.mapeocolumna import resolver_columnas_mapeadas
 
 
 def _sanitizar_texto_excel(valor):
@@ -17,133 +17,218 @@ def _sanitizar_texto_excel(valor):
     )
 
 
-def _valor_mapeo(mapeo, campo, predeterminado=None):
-    if isinstance(mapeo, dict):
-        return mapeo.get(campo, predeterminado)
-    return getattr(mapeo, campo, predeterminado)
-
-
-def _normalizar_encabezado(valor):
-    if valor is None:
-        return ""
-    return " ".join(str(valor).split()).casefold()
-
-
-def _aplicar_mapeos_explicitos(grillas, mapeos):
-    """Aplica mapeos sobre grillas numeradas desde 1, como en el formulario."""
-    activos = [
-        mapeo for mapeo in mapeos
-        if _valor_mapeo(mapeo, "activo", True) is not False
-    ]
-    por_grilla = {}
-    for mapeo in activos:
-        indice = _valor_mapeo(mapeo, "indice_grilla_pdf")
-        if indice is None:
-            indice = _valor_mapeo(mapeo, "numero_grilla")
-        if indice is None:
-            raise HTTPException(
-                status_code=422,
-                detail="El mapeo activo debe especificar indice_grilla_pdf (1-based)",
-            )
-        try:
-            indice = int(indice)
-        except (TypeError, ValueError):
-            raise HTTPException(status_code=422, detail="indice_grilla_pdf debe ser un entero 1-based")
-        if indice < 1:
-            raise HTTPException(status_code=422, detail="indice_grilla_pdf debe ser 1 o mayor")
-        por_grilla.setdefault(indice, []).append(mapeo)
-
-    salida = []
-    for indice, mapeos_grilla in por_grilla.items():
-        if indice > len(grillas) or not grillas[indice - 1]:
-            raise HTTPException(
-                status_code=422,
-                detail=f"No existe la grilla {indice} indicada por el mapeo",
-            )
-        grilla = grillas[indice - 1]
-        filas = [list(fila or []) for fila in grilla]
-        columnas_resueltas = []
-        fila_encabezado = None
-
-        for mapeo in mapeos_grilla:
-            entrada = _valor_mapeo(mapeo, "columna_entrada")
-            nombre_salida = _valor_mapeo(mapeo, "columna_salida")
-            if not entrada or not nombre_salida:
-                raise HTTPException(status_code=422, detail="El mapeo debe definir columna_entrada y columna_salida")
-
-            buscado = _normalizar_encabezado(entrada)
-            coincidencia = None
-            for numero_fila, fila in enumerate(filas):
-                for numero_columna, valor in enumerate(fila):
-                    if _normalizar_encabezado(valor) == buscado:
-                        coincidencia = (numero_fila, numero_columna)
-                        break
-                if coincidencia:
-                    break
-
-            if coincidencia is None:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"No se resolvió la columna de entrada '{entrada}' en la grilla {indice}",
-                )
-            fila_encabezado = max(fila_encabezado or 0, coincidencia[0])
-            columnas_resueltas.append((nombre_salida, coincidencia[1]))
-
-        resultado = [[nombre for nombre, _ in columnas_resueltas]]
-        for fila in filas[(fila_encabezado or 0) + 1:]:
-            valores = [fila[columna] if columna < len(fila) else None for _, columna in columnas_resueltas]
-            # No agrega filas de resumen completamente vacías.
-            if any(valor is not None and str(valor).strip() for valor in valores):
-                resultado.append(valores)
-        salida.append(resultado)
-    return salida
-
-
 class PDFService:
     """Extrae grillas de PDF y genera XLSX respetando los mapeos activos."""
 
     def extraer_grillas(self, ruta_pdf):
+        """Extrae grillas y limpia caracteres de control de las celdas."""
         grillas = []
         with pdfplumber.open(ruta_pdf) as pdf:
             for pagina in pdf.pages:
-                for tabla in pagina.extract_tables() or []:
-                    if tabla:
-                        grillas.append([list(fila or []) for fila in tabla])
+                for grilla in pagina.extract_tables() or []:
+                    grillas.append([
+                        [
+                            "" if celda is None else "".join(
+                                caracter for caracter in str(celda)
+                                if caracter in "\t\n\r" or ord(caracter) >= 32
+                            )
+                            for celda in fila
+                        ]
+                        for fila in grilla
+                    ])
         return grillas
 
-    def _guardar_grillas(self, grillas, ruta_salida):
+    def consultar_grillas(self, ruta_pdf):
+        """Devuelve el índice y la fila más probable de encabezados de cada grilla."""
+        grillas = self.extraer_grillas(ruta_pdf)
+        resultado = []
+        for indice, grilla in enumerate(grillas, start=1):
+            if not grilla:
+                columnas = []
+            else:
+                # En algunos PDFs pdfplumber genera primero una fila vacía o
+                # incompleta por los bordes de la tabla. Revisamos las primeras
+                # filas para encontrar la que realmente contiene los títulos.
+                filas_candidatas = grilla[:min(5, len(grilla))]
+
+                def puntuar(fila):
+                    valores = [" ".join(str(celda or "").split()) for celda in fila]
+                    ocupadas = [valor for valor in valores if valor]
+                    if not ocupadas:
+                        return (0, 0, 0, 0)
+
+                    # Los encabezados suelen contener texto en varias columnas,
+                    # mientras que las filas de datos incluyen números, fechas
+                    # o valores repetidos. Priorizar texto no numérico evita que
+                    # una fila de datos más completa desplace a los títulos.
+                    textuales = sum(
+                        any(caracter.isalpha() for caracter in valor)
+                        for valor in ocupadas
+                    )
+                    mayormente_textuales = sum(
+                        any(caracter.isalpha() for caracter in valor)
+                        and not any(caracter.isdigit() for caracter in valor)
+                        for valor in ocupadas
+                    )
+                    # Favorecer etiquetas compactas y descriptivas frente a
+                    # filas de datos que contienen números, importes o fechas.
+                    palabras = sum(
+                        any(caracter.isalpha() for caracter in valor)
+                        and not valor.replace(" ", "").replace("-", "").replace("/", "").replace(".", "").isdigit()
+                        for valor in ocupadas
+                    )
+                    proporcion_textual = textuales / len(ocupadas)
+                    # Los encabezados suelen ser etiquetas breves; evitar que
+                    # una fila de datos con descripciones largas gane solo por
+                    # contener más texto.
+                    longitud_media = sum(len(valor) for valor in ocupadas) / len(ocupadas)
+                    brevedad = -longitud_media
+                    # Comparar proporciones antes del conteo absoluto: una fila
+                    # de datos extensa puede tener más celdas con texto que el
+                    # encabezado, aunque mezcle descripciones y valores. Los
+                    # títulos suelen ser breves y mayormente textuales.
+                    proporcion_mayormente_textual = mayormente_textuales / len(ocupadas)
+                    return (
+                        proporcion_mayormente_textual,
+                        proporcion_textual,
+                        brevedad,
+                        palabras,
+                        textuales,
+                        len(ocupadas),
+                    )
+
+                fila_encabezado = max(filas_candidatas, key=puntuar)
+                columnas = [" ".join(str(columna or "").split()) for columna in fila_encabezado]
+
+                # Algunos PDFs separan un mismo encabezado en varias filas
+                # (por ejemplo, el nombre y su unidad). Completar los títulos
+                # vacíos con texto de las filas cercanas antes de usar la
+                # extracción alternativa basada en texto.
+                if any(not valor for valor in columnas):
+                    posicion_encabezado = filas_candidatas.index(fila_encabezado)
+                    for desplazamiento in (1, -1, 2, -2):
+                        posicion = posicion_encabezado + desplazamiento
+                        if not 0 <= posicion < len(filas_candidatas):
+                            continue
+                        fila_cercana = filas_candidatas[posicion]
+                        for indice_columna, valor in enumerate(columnas):
+                            if not valor and indice_columna < len(fila_cercana):
+                                columnas[indice_columna] = " ".join(
+                                    str(fila_cercana[indice_columna] or "").split()
+                                )
+
+                # Si quedan títulos vacíos, buscar texto en la misma columna
+                # de las primeras filas: en PDFs con celdas combinadas o bordes
+                # irregulares, el título puede quedar separado de la fila
+                # elegida como encabezado.
+                if any(not valor for valor in columnas):
+                    for indice_columna, valor in enumerate(columnas):
+                        if valor:
+                            continue
+                        opciones = []
+                        for fila in filas_candidatas:
+                            if indice_columna >= len(fila):
+                                continue
+                            texto = " ".join(str(fila[indice_columna] or "").split())
+                            if texto and any(caracter.isalpha() for caracter in texto):
+                                opciones.append(texto)
+                        if opciones:
+                            columnas[indice_columna] = max(
+                                opciones,
+                                key=lambda texto: (not any(c.isdigit() for c in texto), len(texto)),
+                            )
+
+                # Si falta algún título, probar también la extracción basada
+                # en texto: los bordes y celdas combinadas suelen dejar vacíos
+                # los encabezados en la extracción de tabla convencional.
+                if not columnas or any(not valor for valor in columnas):
+                    try:
+                        cantidad_columnas = len(columnas)
+                        mejor_candidata = []
+                        mejor_puntaje = (0, 0, 0, 0)
+                        with pdfplumber.open(ruta_pdf) as pdf:
+                            for pagina in pdf.pages:
+                                tablas_alineadas = pagina.extract_tables(table_settings={
+                                    "vertical_strategy": "text",
+                                    "horizontal_strategy": "text",
+                                    # La estrategia de texto necesita tolerancias
+                                    # explícitas para unir caracteres y líneas
+                                    # que el PDF posiciona con pequeñas diferencias.
+                                    "text_x_tolerance": 3,
+                                    "text_y_tolerance": 3,
+                                }) or []
+                                for tabla in tablas_alineadas:
+                                    if not tabla or (cantidad_columnas and max(
+                                        (len(fila) for fila in tabla), default=0
+                                    ) < cantidad_columnas):
+                                        continue
+                                    # La fila de títulos puede aparecer después
+                                    # de filas vacías generadas por el trazado.
+                                    candidata = max(tabla[:min(10, len(tabla))], key=puntuar)
+                                    puntaje = puntuar(candidata)
+                                    if puntaje > mejor_puntaje:
+                                        mejor_candidata = candidata
+                                        mejor_puntaje = puntaje
+                        if mejor_candidata:
+                            alineadas = [
+                                " ".join(str(celda or "").split())
+                                for celda in mejor_candidata
+                            ]
+                            cantidad_columnas = max(len(columnas), len(alineadas))
+                            columnas = [
+                                (columnas[pos] if pos < len(columnas) else "")
+                                or (alineadas[pos] if pos < len(alineadas) else "")
+                                for pos in range(cantidad_columnas)
+                            ]
+                    except (IndexError, ValueError):
+                        pass
+
+            # Exponer los títulos con un nombre explícito además de mantener
+            # `columnas` por compatibilidad con consumidores existentes.
+            # Incluir una muestra de filas para que el cliente pueda mostrar
+            # una vista previa de la grilla y permitir elegir sus columnas.
+            filas_vista_previa = [
+                [" ".join(str(celda or "").split()) for celda in fila]
+                for fila in grilla[:10]
+            ]
+            resultado.append({
+                "indice": indice,
+                "columnas": columnas,
+                "encabezados": columnas,
+                "filas": filas_vista_previa,
+            })
+        return resultado
+
+    def procesar_pdf(self, ruta_pdf, mapeos, ruta_salida=None):
+        """Procesa un PDF y devuelve la ruta del XLSX generado.
+
+        Este es el método público invocado por el flujo de procesamiento de
+        documentos. Mantenerlo en PDFService evita el AttributeError reportado.
+        """
+        ruta_pdf = Path(ruta_pdf)
+        destino = Path(ruta_salida) if ruta_salida else ruta_pdf.with_suffix(".xlsx")
+        grillas = self.extraer_grillas(ruta_pdf)
+        try:
+            resultados = resolver_columnas_mapeadas(grillas, mapeos)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+
         libro = Workbook()
         hoja = libro.active
         hoja.title = "Datos"
-        for grilla in grillas:
-            if not grilla:
-                continue
-            for fila in grilla:
-                if isinstance(fila, (list, tuple)):
-                    hoja.append([_sanitizar_texto_excel(valor) for valor in fila])
-        ruta = Path(ruta_salida)
-        ruta.parent.mkdir(parents=True, exist_ok=True)
-        libro.save(ruta)
-        return ruta
+        fila_excel = 1
+        for resultado in resultados:
+            for fila in resultado:
+                for columna_excel, valor in enumerate(fila, start=1):
+                    hoja.cell(
+                        row=fila_excel,
+                        column=columna_excel,
+                        value=_sanitizar_texto_excel(valor),
+                    )
+                fila_excel += 1
+        libro.save(destino)
+        return destino
 
-    def _aplicar_mapeos(self, grillas, mapeos):
-        if not mapeos:
-            return aplicar_mapeos_a_grillas(grillas, [])
-        activos = [
-            mapeo for mapeo in mapeos
-            if _valor_mapeo(mapeo, "activo", True) is not False
-        ]
-        if not activos:
-            return aplicar_mapeos_a_grillas(grillas, [])
-        return _aplicar_mapeos_explicitos(grillas, activos)
-
-    def procesar_pdf(self, ruta_pdf, mapeos=None, ruta_salida=None):
-        grillas = self.extraer_grillas(ruta_pdf)
-        grillas_salida = self._aplicar_mapeos(grillas, mapeos or [])
-        ruta = Path(ruta_salida) if ruta_salida else Path(ruta_pdf).with_suffix(".xlsx")
-        return self._guardar_grillas(grillas_salida, ruta)
-
-    def generar_excel(self, grillas, ruta_salida, mapeos=None):
-        """Genera un XLSX desde grillas previamente extraídas."""
-        grillas_salida = self._aplicar_mapeos(grillas, mapeos or [])
-        return self._guardar_grillas(grillas_salida, ruta_salida)
+    def procesar(self, ruta_pdf, mapeos, ruta_salida=None):
+        """Alias para consumidores que utilizan el nombre corto del método."""
+        return self.procesar_pdf(ruta_pdf, mapeos, ruta_salida)

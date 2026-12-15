@@ -118,9 +118,81 @@ def subir_archivo(
         raise
 
 
+@router.get("/{id}/archivo")
+def descargar_archivo(id: int, service: DocumentoService = Depends(get_service)):
+    documento = service.get_by_id(id)
+    ruta = ruta_archivo_documento(documento.nombre_archivo)
+    return FileResponse(ruta, filename=ruta.name)
+
+
+@router.get("/{id}/descargar")
+def descargar_resultado(id: int, service: DocumentoService = Depends(get_service)):
+    documento = service.get_by_id(id)
+    ruta = ruta_archivo_documento(documento.nombre_archivo)
+    if ruta.suffix.lower() != ".xlsx":
+        raise HTTPException(status_code=400, detail="El documento no es un archivo Excel procesado")
+    return FileResponse(ruta, filename=ruta.name, media_type=MIME_XLSX)
+
+
+@router.post("/{id}/grillas")
+def obtener_grillas_documento(
+    id: int,
+    service: DocumentoService = Depends(get_service),
+):
+    """Devuelve los índices y encabezados detectados en las grillas del PDF."""
+    documento = service.get_by_id(id)
+    ruta_pdf = ruta_archivo_documento(documento.nombre_archivo)
+    if ruta_pdf.suffix.lower() != ".pdf":
+        raise HTTPException(status_code=400, detail="El documento asociado no es un PDF")
+
+    # Mantener la detección centralizada en PDFService para que la respuesta
+    # incluya los encabezados normalizados, no solo el conteo de columnas.
+    pdf_service = PDFService()
+    grillas = pdf_service.consultar_grillas(ruta_pdf)
+    # La respuesta incluye encabezados y filas de muestra para que el frontend
+    # pueda presentar una vista previa y permitir elegir grillas y columnas.
+    return grillas
+
+
+@router.post("/{id}/procesar")
+def procesar_documento(
+    id: int,
+    db: Session = Depends(get_db),
+    service: DocumentoService = Depends(get_service),
+):
+    """Procesa el PDF asociado y devuelve el Excel generado.
+
+    Se delega el procesamiento a DocumentoService, que resuelve el método
+    disponible en PDFService (procesar/procesar_pdf) para mantener compatible
+    el cableado con ambas interfaces.
+    """
+    documento = service.get_by_id(id)
+    ruta_pdf = ruta_archivo_documento(documento.nombre_archivo)
+    if ruta_pdf.suffix.lower() != ".pdf":
+        raise HTTPException(status_code=400, detail="El documento asociado no es un PDF")
+
+    mapeos = db.query(MapeoColumna).filter(MapeoColumna.activo.is_(True)).order_by(MapeoColumna.id).all()
+    if not mapeos:
+        raise HTTPException(status_code=422, detail="No hay mapeos de columnas activos")
+
+    ruta_salida = ruta_pdf.with_suffix(".xlsx")
+    resultado = service.procesar_pdf(ruta_pdf, mapeos, ruta_salida)
+    ruta_resultado = Path(resultado)
+    return FileResponse(
+        ruta_resultado,
+        filename=ruta_resultado.name,
+        media_type=MIME_XLSX,
+    )
+
+
 @router.get("/{id}", response_model=DocumentoResponse)
 def obtener_documento(id: int, service: DocumentoService = Depends(get_service)):
     return service.get_by_id(id)
+
+
+@router.post("/", response_model=DocumentoResponse, status_code=201)
+def crear_documento(data: DocumentoCreate, service: DocumentoService = Depends(get_service)):
+    return service.create(data)
 
 
 @router.put("/{id}", response_model=DocumentoResponse)
@@ -134,46 +206,13 @@ def actualizar_documento(
 
 @router.delete("/{id}")
 def eliminar_documento(id: int, service: DocumentoService = Depends(get_service)):
-    return service.delete(id)
-
-
-@router.get("/{id}/archivo")
-def descargar_archivo(id: int, service: DocumentoService = Depends(get_service)):
     documento = service.get_by_id(id)
-    ruta = ruta_archivo_documento(documento.nombre_archivo)
-    return FileResponse(ruta, filename=Path(documento.nombre_archivo).name)
+    resultado = service.delete(id)
+    if documento.nombre_archivo:
+        ruta = directorio_subidas() / Path(documento.nombre_archivo).name
+        ruta.unlink(missing_ok=True)
+        ruta.with_suffix(".xlsx").unlink(missing_ok=True)
+    return resultado
 
 
-@router.post("/{id}/procesar")
-def procesar_documento(
-    id: int,
-    service: DocumentoService = Depends(get_service),
-    mapeo_service: MapeoColumnaService = Depends(get_mapeo_service),
-):
-    """Procesa el PDF del documento aplicando únicamente los mapeos activos.
-
-    Los mapeos se pasan íntegros al servicio de PDF para que cada regla pueda
-    seleccionar su grilla configurada y resolver la columna de origen respecto
-    de los encabezados extraídos de esa grilla.
-    """
-    documento = service.get_by_id(id)
-    ruta_entrada = ruta_archivo_documento(documento.nombre_archivo)
-    if ruta_entrada.suffix.lower() != ".pdf":
-        raise HTTPException(status_code=400, detail="El documento asociado no es un PDF")
-
-    mapeos = mapeo_service.get_mapeos_para_procesamiento()
-    ruta_salida = directorio_subidas() / f"{ruta_entrada.stem}_procesado.xlsx"
-    try:
-        archivo_generado = PDFService().procesar_pdf(
-            ruta_entrada,
-            mapeos=mapeos,
-            ruta_salida=ruta_salida,
-        )
-    except Exception as error:
-        raise HTTPException(status_code=422, detail=f"No se pudo procesar el PDF: {error}") from error
-
-    return FileResponse(
-        path=archivo_generado,
-        media_type=MIME_XLSX,
-        filename=f"{ruta_entrada.stem}_procesado.xlsx",
-    )
+__all__ = ["router"]

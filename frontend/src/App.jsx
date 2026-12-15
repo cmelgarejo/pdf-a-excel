@@ -78,6 +78,12 @@ export default function App() {
     setVista('form')
   }
 
+  function mapearColumnaSeleccionada(columna) {
+    setEntidad('MapeoColumna')
+    setItemEditando(columna)
+    setVista('form')
+  }
+
   function volverALista() {
     setVista('lista')
     setRefrescar(r => r + 1)
@@ -94,7 +100,7 @@ export default function App() {
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 20 }}>
         <div>
           <h1 className="nx-title">PDF a Excel</h1>
-          <p className="nx-sub">Cargá documentos y administrá el mapeo de columnas.</p>
+          <p className="nx-sub">Cargá un PDF y consultá sus grillas detectadas. En la vista previa podés seleccionar visualmente las columnas que necesitás mapear; luego administrá esos mapeos.</p>
         </div>
         <button type="button" className="nx-button" onClick={cerrarSesion}>
           Cerrar sesión
@@ -121,6 +127,7 @@ export default function App() {
             refrescar={refrescar}
             onNuevo={abrirNuevo}
             onEditar={abrirEditar}
+            onMapearColumna={mapearColumnaSeleccionada}
             filtro={filtroActivo}
           />
         ) : (

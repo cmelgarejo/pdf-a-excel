@@ -34,7 +34,7 @@ def _normalizar(valor):
 
 
 def _indice_columna(valor):
-    """Devuelve índice cero-based para un número 1-based o una referencia Excel."""
+    """Devuelve índice cero-based para un número 1-based o referencia Excel."""
     if isinstance(valor, bool) or valor is None:
         return None
     texto = str(valor).strip()
@@ -57,12 +57,12 @@ def _esta_activo(mapeo):
 
 
 def _indice_grilla(mapeo):
-    """indice_grilla_pdf es cero-based; numero_grilla es 1-based."""
+    """Devuelve el índice cero-based de grilla, aceptando campos 1-based."""
     indice = _campo(mapeo, "indice_grilla_pdf")
     numero = _campo(mapeo, "numero_grilla")
     try:
         if indice is not None:
-            return int(indice)
+            return int(indice) - 1
         if numero is not None:
             return int(numero) - 1
     except (TypeError, ValueError):
@@ -75,7 +75,7 @@ def _fila_texto(fila):
 
 
 def _encabezado_para(filas, reglas):
-    """Busca en el inicio de la grilla un encabezado desplazado o partido en filas."""
+    """Detecta encabezados al inicio de la grilla, incluso si están partidos en filas."""
     objetivos = [_normalizar(_campo(regla, "columna_entrada")) for regla in reglas]
     objetivos = [objetivo for objetivo in objetivos if objetivo]
     if not filas:
@@ -101,7 +101,6 @@ def _encabezado_para(filas, reglas):
                 any(encabezado == objetivo or objetivo in encabezado for encabezado in normalizados)
                 for objetivo in objetivos
             )
-            # Favorecer coincidencias, luego el encabezado más temprano y el más corto.
             candidato = (coincidencias, -inicio, -(fin - inicio), fin + 1, encabezados)
             if mejor is None or candidato[:3] > mejor[:3]:
                 mejor = candidato
@@ -112,62 +111,68 @@ def _encabezado_para(filas, reglas):
 
 
 def _resolver_columna(entrada, encabezados):
-    """Resuelve por nombre normalizado antes de considerar una referencia posicional."""
+    """Resuelve una entrada contra encabezados posiblemente unidos entre filas."""
     objetivo = _normalizar(entrada)
     normalizados = [_normalizar(encabezado) for encabezado in encabezados]
-    if objetivo:
-        for indice, encabezado in enumerate(normalizados):
-            if encabezado == objetivo:
-                return indice
-        coincidencias = [
-            indice for indice, encabezado in enumerate(normalizados)
-            if encabezado and (objetivo in encabezado or encabezado in objetivo)
-        ]
-        if len(coincidencias) == 1:
-            return coincidencias[0]
-
-    indice = _indice_columna(entrada)
-    if indice is not None and (not encabezados or indice < len(encabezados)):
-        return indice
+    for indice, encabezado in enumerate(normalizados):
+        if objetivo and encabezado == objetivo:
+            return indice
+    for indice, encabezado in enumerate(normalizados):
+        if objetivo and objetivo in encabezado:
+            return indice
     return None
 
 
-def aplicar_mapeos_a_grillas(grillas, mapeos):
-    """Aplica cada mapeo solo a su grilla y conserva los valores de sus filas."""
-    grillas = grillas or []
-    reglas = [mapeo for mapeo in (mapeos or []) if _esta_activo(mapeo)]
-    if not reglas:
-        return grillas
-
+def _aplicar_mapeos_explicitos(grillas, mapeos):
+    """Genera filas de salida sólo a partir de las columnas mapeadas activas."""
     por_grilla = {}
-    for regla in reglas:
-        indice = _indice_grilla(regla)
-        if indice is None:
-            # Los mapeos legacy sin índice conservan el comportamiento de la primera grilla.
-            indice = 0
-        if 0 <= indice < len(grillas):
-            por_grilla.setdefault(indice, []).append(regla)
-
-    salida = []
-    for indice, reglas_grilla in por_grilla.items():
-        filas = grillas[indice] or []
-        inicio_datos, encabezados = _encabezado_para(filas, reglas_grilla)
-        columnas = []
-        for regla in reglas_grilla:
-            columna = _resolver_columna(_campo(regla, "columna_entrada"), encabezados)
-            if columna is not None:
-                columnas.append((columna, str(_campo(regla, "columna_salida") or "").strip()))
-
-        if not columnas:
+    for mapeo in mapeos or []:
+        if not _esta_activo(mapeo):
             continue
-        tabla = [[nombre for _, nombre in columnas]]
-        for fila in filas[inicio_datos:]:
-            celdas = _fila_texto(fila)
-            if not any(celdas):
-                continue
-            tabla.append([celdas[columna] if columna < len(celdas) else "" for columna, _ in columnas])
-        salida.append(tabla)
+        indice = _indice_grilla(mapeo)
+        if indice is None:
+            continue
+        por_grilla.setdefault(indice, []).append(mapeo)
 
-    # No sustituir silenciosamente el documento por una salida vacía si ninguna regla
-    # pudo vincularse con una grilla/columna.
-    return salida if salida else grillas
+    resultados = []
+    for indice, reglas in por_grilla.items():
+        if indice < 0 or indice >= len(grillas):
+            numero_grilla = indice + 1
+            raise ValueError(f"No existe la grilla {numero_grilla} en el PDF")
+
+        filas = grillas[indice] or []
+        fin_encabezado, encabezados = _encabezado_para(filas, reglas)
+        indices_columnas = []
+        for regla in reglas:
+            entrada = _campo(regla, "columna_entrada")
+            columna = _resolver_columna(entrada, encabezados)
+            if columna is None:
+                detectados = ", ".join(repr(valor) for valor in encabezados) or "(ninguno)"
+                raise ValueError(
+                    f"No se resolvió la columna de entrada {entrada!r} en la grilla {indice + 1}. "
+                    f"Encabezados detectados: {detectados}"
+                )
+            indices_columnas.append(columna)
+
+        salidas = [str(_campo(regla, "columna_salida") or "") for regla in reglas]
+        resultado = [salidas]
+        for fila in filas[fin_encabezado:]:
+            texto = _fila_texto(fila)
+            if not any(texto):
+                continue
+            resultado.append([
+                fila[columna] if columna < len(fila) else None
+                for columna in indices_columnas
+            ])
+        resultados.append(resultado)
+    return resultados
+
+
+def resolver_columnas_mapeadas(grillas, mapeos):
+    """Resuelve y aplica los mapeos activos sobre sus grillas (índices 1-based)."""
+    return _aplicar_mapeos_explicitos(grillas, mapeos)
+
+
+def aplicar_mapeos_a_grillas(grillas, mapeos):
+    """Compatibilidad con el nombre histórico usado por el servicio PDF."""
+    return resolver_columnas_mapeadas(grillas, mapeos)

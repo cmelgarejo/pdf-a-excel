@@ -46,6 +46,45 @@ class MapeoColumnaService:
             and str(_campo(mapeo, "columna_salida") or "").strip()
         ]
 
+    def filtrar_columnas_seleccionadas(self, grillas, seleccion):
+        """Devuelve las columnas elegidas de las grillas detectadas para la vista de mapeo."""
+        if not isinstance(seleccion, list):
+            raise HTTPException(status_code=422, detail="La selección debe ser una lista")
+        resultado = []
+        por_indice = {grilla.get("indice"): grilla for grilla in grillas}
+        for elemento in seleccion:
+            if not isinstance(elemento, dict):
+                raise HTTPException(status_code=422, detail="Cada selección debe indicar grilla y columna")
+            grilla = por_indice.get(elemento.get("indice_grilla_pdf"))
+            columna = elemento.get("columna")
+            if grilla is None or not isinstance(columna, int) or isinstance(columna, bool):
+                raise HTTPException(status_code=422, detail="La grilla o columna seleccionada no es válida")
+            columnas = grilla.get("columnas", [])
+            if columna < 0 or columna >= len(columnas):
+                raise HTTPException(status_code=422, detail="La columna seleccionada no existe")
+            resultado.append({
+                "indice_grilla_pdf": grilla["indice"],
+                "columna": columna,
+                "encabezado": columnas[columna],
+            })
+        return resultado
+
+    def guardar_columnas_seleccionadas(self, grillas, seleccion):
+        """Valida y persiste las columnas elegidas como mapeos reutilizables."""
+        columnas = self.filtrar_columnas_seleccionadas(grillas, seleccion)
+        guardadas = []
+        for columna in columnas:
+            encabezado = str(columna.get("encabezado") or "").strip()
+            if not encabezado:
+                encabezado = f"Columna {columna['columna'] + 1}"
+            guardadas.append(self.repository.create(MapeoColumnaCreate(
+                nombre=encabezado,
+                columna_entrada=encabezado,
+                columna_salida=encabezado,
+                indice_grilla_pdf=columna["indice_grilla_pdf"],
+            )))
+        return guardadas
+
     def get_by_id(self, id: int):
         entity = self.repository.get_by_id(id)
         if not entity:
