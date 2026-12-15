@@ -1,4 +1,7 @@
 from pathlib import Path
+import base64
+import json
+import urllib.request
 
 import pdfplumber
 from fastapi import HTTPException
@@ -199,15 +202,80 @@ class PDFService:
             })
         return resultado
 
-    def procesar_pdf(self, ruta_pdf, mapeos, ruta_salida=None):
+    def generar_instrucciones_visuales(self, ruta_pdf, api_key):
+        """Solicita al modelo instrucciones JSON de ubicación para las grillas."""
+        instrucciones = []
+        with pdfplumber.open(ruta_pdf) as pdf:
+            for indice_pagina, pagina in enumerate(pdf.pages, start=1):
+                imagen = pagina.to_image(resolution=100).original
+                buffer = __import__('io').BytesIO()
+                imagen.save(buffer, format="PNG")
+                contenido = base64.b64encode(buffer.getvalue()).decode("ascii")
+                payload = {
+                    "model": "gpt-4o-mini",
+                    "temperature": 0,
+                    "response_format": {"type": "json_object"},
+                    "messages": [{"role": "user", "content": [
+                        {"type": "text", "text": "Analiza visualmente esta página PDF y devuelve JSON con la forma {\\\"grillas\\\":[{\\\"bbox\\\":[x0,top,x1,bottom],\\\"columnas\\\":[\\\"encabezado\\\"]}]}. bbox debe usar coordenadas de la página PDF, desde la esquina superior izquierda. Detecta cada tabla completa; no inventes datos."},
+                        {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{contenido}"}},
+                    ]}],
+                }
+                solicitud = urllib.request.Request(
+                    "https://api.openai.com/v1/chat/completions",
+                    data=json.dumps(payload).encode(),
+                    headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(solicitud, timeout=60) as respuesta:
+                    datos = json.loads(respuesta.read())
+                salida = json.loads(datos["choices"][0]["message"]["content"])
+                for grilla in salida.get("grillas", []):
+                    bbox = grilla.get("bbox")
+                    if isinstance(bbox, list) and len(bbox) == 4:
+                        instrucciones.append({"pagina": indice_pagina, "bbox": bbox, "columnas": grilla.get("columnas", [])})
+        return instrucciones
+
+    def aplicar_instrucciones_visuales(self, ruta_pdf, instrucciones, grillas_existentes):
+        """Recorta las regiones sugeridas por el modelo y usa pdfplumber para extraerlas."""
+        resultado = []
+        with pdfplumber.open(ruta_pdf) as pdf:
+            for instruccion in instrucciones:
+                indice = instruccion["pagina"] - 1
+                if not 0 <= indice < len(pdf.pages):
+                    continue
+                pagina = pdf.pages[indice]
+                x0, top, x1, bottom = [float(valor) for valor in instruccion["bbox"]]
+                if x0 < 0 or top < 0 or x1 > pagina.width or bottom > pagina.height or x1 <= x0 or bottom <= top:
+                    continue
+                tabla = pagina.crop((x0, top, x1, bottom)).extract_table()
+                if not tabla:
+                    continue
+                filas = [["" if celda is None else str(celda).strip() for celda in fila] for fila in tabla]
+                columnas = instruccion.get("columnas") or (filas[0] if filas else [])
+                resultado.append({"indice": len(resultado) + 1, "columnas": columnas, "encabezados": columnas, "filas": filas[:10]})
+        return resultado or grillas_existentes
+
+    def procesar_pdf(self, ruta_pdf, mapeos, ruta_salida=None, api_key=None):
         """Procesa un PDF y devuelve la ruta del XLSX generado.
 
-        Este es el método público invocado por el flujo de procesamiento de
-        documentos. Mantenerlo en PDFService evita el AttributeError reportado.
+        Si hay una API key configurada, solicita al modelo instrucciones
+        visuales para las grillas y las aplica mediante pdfplumber. Ante un
+        fallo del conector conserva la extracción convencional.
         """
         ruta_pdf = Path(ruta_pdf)
         destino = Path(ruta_salida) if ruta_salida else ruta_pdf.with_suffix(".xlsx")
         grillas = self.extraer_grillas(ruta_pdf)
+        if api_key:
+            try:
+                instrucciones = self.generar_instrucciones_visuales(ruta_pdf, api_key)
+                detectadas = self.aplicar_instrucciones_visuales(
+                    ruta_pdf, instrucciones, self.consultar_grillas(ruta_pdf)
+                )
+                if instrucciones and detectadas:
+                    grillas = [grilla.get("filas", []) for grilla in detectadas]
+            except Exception:
+                # Un error del servicio LLM no debe impedir el procesamiento usual.
+                pass
         try:
             resultados = resolver_columnas_mapeadas(grillas, mapeos)
         except ValueError as error:

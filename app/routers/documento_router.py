@@ -19,6 +19,9 @@ from app.services.documento_service import DocumentoService
 from app.services.mapeocolumna_service import MapeoColumnaService
 from app.services.pdf_service import PDFService
 
+_openai_api_key = None
+
+
 router = APIRouter(
     prefix="/documentos",
     tags=["Documentos"],
@@ -134,6 +137,17 @@ def descargar_resultado(id: int, service: DocumentoService = Depends(get_service
     return FileResponse(ruta, filename=ruta.name, media_type=MIME_XLSX)
 
 
+@router.post("/conector-openai")
+def configurar_conector_openai(data: dict):
+    """Configura la API key en memoria; no se persiste ni se devuelve al cliente."""
+    global _openai_api_key
+    api_key = data.get("api_key", "").strip()
+    if not api_key:
+        raise HTTPException(status_code=422, detail="La API key es obligatoria")
+    _openai_api_key = api_key
+    return {"configurado": True}
+
+
 @router.post("/{id}/grillas")
 def obtener_grillas_documento(
     id: int,
@@ -149,6 +163,14 @@ def obtener_grillas_documento(
     # incluya los encabezados normalizados, no solo el conteo de columnas.
     pdf_service = PDFService()
     grillas = pdf_service.consultar_grillas(ruta_pdf)
+    if _openai_api_key:
+        try:
+            instrucciones = pdf_service.generar_instrucciones_visuales(ruta_pdf, _openai_api_key)
+            grillas = pdf_service.aplicar_instrucciones_visuales(ruta_pdf, instrucciones, grillas)
+        except Exception as error:
+            # Mantener disponible la extracción convencional si el conector o
+            # el modelo no puede analizar una página del documento.
+            grillas = pdf_service.consultar_grillas(ruta_pdf)
     # La respuesta incluye encabezados y filas de muestra para que el frontend
     # pueda presentar una vista previa y permitir elegir grillas y columnas.
     return grillas
@@ -176,7 +198,12 @@ def procesar_documento(
         raise HTTPException(status_code=422, detail="No hay mapeos de columnas activos")
 
     ruta_salida = ruta_pdf.with_suffix(".xlsx")
-    resultado = service.procesar_pdf(ruta_pdf, mapeos, ruta_salida)
+    if _openai_api_key:
+        resultado = PDFService().procesar_pdf(
+            ruta_pdf, mapeos, ruta_salida, api_key=_openai_api_key
+        )
+    else:
+        resultado = service.procesar_pdf(ruta_pdf, mapeos, ruta_salida)
     ruta_resultado = Path(resultado)
     return FileResponse(
         ruta_resultado,

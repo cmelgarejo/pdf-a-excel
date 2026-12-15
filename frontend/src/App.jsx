@@ -7,12 +7,47 @@ import ChatNavegacion from './components/ChatNavegacion.jsx'
 import Login from './components/Login.jsx'
 import { verificarSesion, salir } from './api/sesion'
 
+function OpenAIConnector() {
+  const [apiKey, setApiKey] = useState('')
+  const [mensaje, setMensaje] = useState('')
+  const [guardando, setGuardando] = useState(false)
+
+  async function guardar(evento) {
+    evento.preventDefault()
+    setGuardando(true)
+    setMensaje('')
+    try {
+      const base = import.meta.env.VITE_API_URL || ''
+      const respuesta = await fetch(`${base}/documentos/conector-openai`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ api_key: apiKey }),
+      })
+      if (!respuesta.ok) throw new Error('No se pudo guardar la configuración')
+      setApiKey('')
+      setMensaje('API key configurada para esta sesión del servidor.')
+    } catch (error) {
+      setMensaje(error.message)
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  return <form onSubmit={guardar}>
+    <label htmlFor="openai-api-key">API key</label>
+    <input id="openai-api-key" type="password" autoComplete="new-password" value={apiKey} onChange={e => setApiKey(e.target.value)} required style={{ display: 'block', width: '100%', margin: '8px 0 12px' }} />
+    <button className="nx-button" type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Configurar conector'}</button>
+    {mensaje && <p role="status">{mensaje}</p>}
+  </form>
+}
+
 /**
  * Pantalla principal de un sistema con varias entidades.
  * Arriba, una pestaña por entidad; abajo, su lista o su formulario.
  * El orden de las pestañas sigue las dependencias entre entidades.
  */
-const ENTIDADES = ['Documento', 'MapeoColumna']
+const ENTIDADES = ['Documento', 'MapeoColumna', 'ConectorOpenAI']
 
 export default function App() {
   const [usuario, setUsuario] = useState(null)
@@ -100,7 +135,7 @@ export default function App() {
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 20 }}>
         <div>
           <h1 className="nx-title">PDF a Excel</h1>
-          <p className="nx-sub">Cargá un PDF y consultá sus grillas detectadas. En la vista previa podés seleccionar visualmente las columnas que necesitás mapear; luego administrá esos mapeos.</p>
+          <p className="nx-sub">En Documentos, consultá las grillas detectadas: cada una tiene su propia pestaña y muestra su vista previa al seleccionarla. También podés elegir las columnas que necesitás mapear y luego administrar esos mapeos.</p>
         </div>
         <button type="button" className="nx-button" onClick={cerrarSesion}>
           Cerrar sesión
@@ -116,13 +151,19 @@ export default function App() {
             aria-current={entidad === nombre ? 'page' : undefined}
             onClick={() => cambiarEntidad(nombre)}
           >
-            {nombre === 'MapeoColumna' ? 'Mapeo de columnas' : nombre}
+            {nombre === 'MapeoColumna' ? 'Mapeo de columnas' : nombre === 'ConectorOpenAI' ? 'Conector OpenAI' : nombre}
           </button>
         ))}
       </nav>
 
       <main>
-        {vista === 'lista' ? (
+        {entidad === 'ConectorOpenAI' ? (
+          <section className="nx-card" style={{ padding: 20, maxWidth: 600 }}>
+            <h2>Conector OpenAI</h2>
+            <p>Configurá una API key para solicitar instrucciones visuales de detección de grillas en PDF. La clave se mantiene en memoria en el servidor y se pierde al reiniciarlo.</p>
+            <OpenAIConnector />
+          </section>
+        ) : vista === 'lista' ? (
           <Lista
             refrescar={refrescar}
             onNuevo={abrirNuevo}
@@ -139,7 +180,7 @@ export default function App() {
         )}
       </main>
 
-      <ChatNavegacion onFiltro={aplicarFiltro} onIr={irA} />
+      {entidad !== 'ConectorOpenAI' && <ChatNavegacion onFiltro={aplicarFiltro} onIr={irA} />}
     </div>
   )
 }

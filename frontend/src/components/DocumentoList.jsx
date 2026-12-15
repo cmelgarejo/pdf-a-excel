@@ -9,6 +9,7 @@ export default function DocumentoList({ onNuevo, onEditar, onMapearColumna, filt
   const [procesando, setProcesando] = useState(null)
   const [consultandoGrillas, setConsultandoGrillas] = useState(null)
   const [grillasPorDocumento, setGrillasPorDocumento] = useState({})
+  const [grillaActivaPorDocumento, setGrillaActivaPorDocumento] = useState({})
   const [selecciones, setSelecciones] = useState({})
   const [validandoSeleccion, setValidandoSeleccion] = useState(null)
   const [seleccionValidada, setSeleccionValidada] = useState({})
@@ -66,8 +67,17 @@ export default function DocumentoList({ onNuevo, onEditar, onMapearColumna, filt
         const datos = await respuesta.json().catch(() => ({}))
         throw new Error(datos.detail || `Error HTTP ${respuesta.status}`)
       }
-      const grillas = await respuesta.json()
+      const grillas = (await respuesta.json()).map((grilla, indice) => ({
+        ...grilla,
+        indice: grilla.indice ?? indice,
+      }))
       setGrillasPorDocumento(actual => ({ ...actual, [item.id]: grillas }))
+      setGrillaActivaPorDocumento(actual => ({
+        ...actual,
+        [item.id]: grillas.some(grilla => grilla.indice === actual[item.id])
+          ? actual[item.id]
+          : grillas[0]?.indice ?? 0,
+      }))
     } catch (err) {
       setError('No se pudieron obtener las grillas: ' + err.message)
     } finally {
@@ -208,10 +218,46 @@ export default function DocumentoList({ onNuevo, onEditar, onMapearColumna, filt
                       <td colSpan="3">
                         <div className="nx-card-body" aria-live="polite">
                           <strong>Grillas detectadas</strong>
+                          {consultandoGrillas === item.id && <p role="status">Buscando grillas...</p>}
                           {grillasPorDocumento[item.id].length === 0 ? (
                             <p>No se detectaron grillas en el documento.</p>
-                          ) : grillasPorDocumento[item.id].map(grilla => (
-                            <div key={grilla.indice} style={{ marginTop: 10 }}>
+                          ) : (
+                            <>
+                              <nav className="nx-nav" role="tablist" aria-orientation="horizontal" aria-label={`Grillas detectadas en ${item.nombre || item.nombre_archivo}`}>
+                                {grillasPorDocumento[item.id].map((grilla, indice) => {
+                                  const indiceGrilla = grilla.indice ?? indice
+                                  const activa = (grillaActivaPorDocumento[item.id] ?? grillasPorDocumento[item.id][0]?.indice ?? 0) === indiceGrilla
+                                  return (
+                                    <button
+                                      key={indiceGrilla}
+                                      id={`grilla-tab-${item.id}-${indiceGrilla}`}
+                                      type="button"
+                                      role="tab"
+                                      aria-label={`Mostrar vista previa de la grilla ${indice + 1}`}
+                                      aria-controls={`grilla-panel-${item.id}-${indiceGrilla}`}
+                                      aria-selected={activa}
+                                      tabIndex={activa ? 0 : -1}
+                                      className={`nx-tab${activa ? ' on' : ''}`}
+                                      onClick={() => setGrillaActivaPorDocumento(actual => ({ ...actual, [item.id]: indiceGrilla }))}
+                                      onKeyDown={evento => {
+                                        if (evento.key !== 'ArrowRight' && evento.key !== 'ArrowLeft') return
+                                        evento.preventDefault()
+                                        const direccion = evento.key === 'ArrowRight' ? 1 : -1
+                                        const siguiente = (indice + direccion + grillasPorDocumento[item.id].length) % grillasPorDocumento[item.id].length
+                                        const grillaSiguiente = grillasPorDocumento[item.id][siguiente]
+                                        setGrillaActivaPorDocumento(actual => ({ ...actual, [item.id]: grillaSiguiente.indice ?? siguiente }))
+                                        document.getElementById(`grilla-tab-${item.id}-${grillaSiguiente.indice ?? siguiente}`)?.focus()
+                                      }}
+                                    >
+                                      Grilla {indice + 1}
+                                    </button>
+                                  )
+                                })}
+                              </nav>
+                              {grillasPorDocumento[item.id]
+                                .filter((grilla, indice) => (grilla.indice ?? indice) === (grillaActivaPorDocumento[item.id] ?? (grillasPorDocumento[item.id][0]?.indice ?? 0)))
+                                .map((grilla, indice) => (
+                            <div key={grilla.indice ?? indice} id={`grilla-panel-${item.id}-${grilla.indice ?? indice}`} role="tabpanel" aria-labelledby={`grilla-tab-${item.id}-${grilla.indice ?? indice}`} tabIndex={0} style={{ marginTop: 10 }}>
                               <strong>Índice de grilla {grilla.indice} — Columnas detectadas</strong>
                               <p role="status" aria-live="polite">
                                 {(selecciones[item.id] || []).filter(clave => clave.startsWith(`${grilla.indice}:`)).length > 0
@@ -265,7 +311,7 @@ export default function DocumentoList({ onNuevo, onEditar, onMapearColumna, filt
                               {grilla.filas?.length > 0 && (
                                 <div style={{ overflowX: 'auto', marginTop: 8 }}>
                                   <strong>Vista previa de la grilla ({grilla.filas.length} filas de muestra)</strong>
-                                  <table className="nx-table">
+                                  <table className="nx-table" aria-label={`Vista previa de la grilla ${grilla.indice + 1}`}>
                                     {grilla.encabezados?.length > 0 && (
                                       <thead>
                                         <tr>
@@ -290,7 +336,9 @@ export default function DocumentoList({ onNuevo, onEditar, onMapearColumna, filt
                                 </div>
                               )}
                             </div>
-                          ))}
+                                ))}
+                            </>
+                          )}
                           <div className="nx-btnrow">
                             <button
                               type="button"
