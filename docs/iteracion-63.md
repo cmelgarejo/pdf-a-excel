@@ -1,36 +1,30 @@
 # Iteración 63
 
-- **Run:** `10aa6748a136422f`
-- **Fecha:** 2026-12-15T17:04:03
+- **Run:** `e4983955d5f04356`
+- **Fecha:** 2026-12-15T17:19:34
 - **Veredicto:** pass
-- **Huella:** `d1bae2cd7503e14bd2019ae70ca1912005b824ef483e3803254ffd979e4a6472`
+- **Huella:** `5fe24219bd3216844d3a87e38fa1c98a7a128023c7f87b574c80dfbdf29c499a`
 
 ## Pedido
 
-el PI key se debe guardar en db y persistir
+fijate logs de ejecucion docker y fixea los issues
 
 ## Plan aprobado
 
-- Conectar el control existente de `frontend/src/App.jsx` con el backend para guardar el PI key y recuperar su valor guardado al volver a cargar la interfaz.
-- Persistir el PI key en PostgreSQL mediante las capas existentes del backend, sin añadir entidades ni rutas hasta confirmar el significado y el alcance de la clave.
+- Alinear la inicialización del esquema con el modelo existente para que auth_usuarios incluya pi_key y las consultas de autenticación puedan ejecutarse.
 - Después del cambio, constatar cada ítem en checks del plan (evidencia en summary de implement, verify o review).
 
-Paths previstos: `frontend/src/App.jsx`, `app/models/auth_usuario.py`, `app/routers/auth_router.py`
+Paths previstos: `app/core/inicializar.py`, `app/models/auth_usuario.py`
 
 ## Paths tocados
 
-- `app/models/auth_usuario.py`
-- `app/routers/auth_router.py`
-- `frontend/src/App.jsx`
+- `app/core/inicializar.py`
 
 ## Skills cargados
 
 | Skill | SHA-256 |
 |---|---|
 | `pstack` | `b65ac2aa526d…` |
-| `pstack` | `b65ac2aa526d…` |
-| `caveman` | `f9c83a2b20fc…` |
-| `impeccable` | `e48a64f239f8…` |
 | `pstack` | `b65ac2aa526d…` |
 | `caveman` | `f9c83a2b20fc…` |
 | `impeccable` | `e48a64f239f8…` |

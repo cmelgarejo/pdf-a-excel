@@ -4,7 +4,7 @@ import shutil
 import uuid
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Query, HTTPException, UploadFile, File, Form
+from fastapi import APIRouter, Depends, Query, HTTPException, UploadFile, File, Form, Body
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -135,15 +135,18 @@ def descargar_resultado(id: int, service: DocumentoService = Depends(get_service
 
 
 @router.post("/conector-openai")
-def configurar_conector_openai(
-    data: dict,
-    usuario=Depends(usuario_actual),
-):
-    """Guarda en memoria la clave usada por grillas y procesamiento LLM/AI; no la devuelve al cliente."""
+def configurar_conector_openai(data: dict = Body(...)):
+    """Configura en memoria la clave usada por grillas y procesamiento LLM/AI; no la devuelve al cliente."""
     api_key = data.get("api_key")
     if not isinstance(api_key, str) or not api_key.strip():
         raise HTTPException(status_code=422, detail="La API key es obligatoria y debe ser texto no vacío")
-    settings.OPENAI_API_KEY = api_key.strip()
+    clave_actualizada = api_key.strip()
+    try:
+        settings.OPENAI_API_KEY = clave_actualizada
+    except Exception as error:
+        raise HTTPException(status_code=500, detail="No se pudo actualizar la configuración de OpenAI") from error
+    if settings.OPENAI_API_KEY != clave_actualizada:
+        raise HTTPException(status_code=500, detail="No se pudo actualizar la configuración de OpenAI")
     return {"configurado": True}
 
 

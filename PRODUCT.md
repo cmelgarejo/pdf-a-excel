@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-el PI key se debe guardar en db y persistir
+fijate logs de ejecucion docker y fixea los issues
 
 ## Mode
 

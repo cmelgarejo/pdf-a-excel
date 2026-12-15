@@ -1,3 +1,5 @@
+from sqlalchemy import text
+
 from app.database import SessionLocal
 from app.models.auth_usuario import AuthUsuario
 from app.core.security import hash_password
@@ -31,6 +33,11 @@ def crear_admin_inicial() -> None:
 
     db = SessionLocal()
     try:
+        # Actualiza instalaciones existentes: create_all no agrega columnas
+        # a tablas ya creadas, y el modelo AuthUsuario requiere pi_key.
+        db.execute(text("ALTER TABLE auth_usuarios ADD COLUMN IF NOT EXISTS pi_key VARCHAR"))
+        db.commit()
+
         if db.query(AuthUsuario).count() > 0:
             return
 
