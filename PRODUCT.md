@@ -6,7 +6,7 @@ Operates domain entities: **Documento, MapeoColumna**.
 
 ## User goal
 
-fijate logs de ejecucion docker y fixea los issues
+nuestro ai tiene que usar el openai para ver el pdf que esta en el documento y sacar bien las columnas como un humano veria
 
 ## Mode
 

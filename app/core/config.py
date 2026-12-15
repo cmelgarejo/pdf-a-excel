@@ -30,7 +30,8 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str = "uploads"
 
     # Clave del conector OpenAI, configurable mediante OPENAI_API_KEY en .env
-    # o en el entorno para que esté disponible al procesar solicitudes LLM/AI.
+    # o en el entorno. Se usa en el servidor para analizar visualmente los PDF;
+    # no debe incluirse en respuestas ni registros enviados al cliente.
     OPENAI_API_KEY: str = ""
 
     CORS_ORIGENES: str = "http://localhost:5175"

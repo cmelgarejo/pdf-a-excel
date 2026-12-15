@@ -216,8 +216,8 @@ class PDFService:
                     "temperature": 0,
                     "response_format": {"type": "json_object"},
                     "messages": [{"role": "user", "content": [
-                        {"type": "text", "text": "Analiza visualmente esta página PDF y devuelve JSON con la forma {\\\"grillas\\\":[{\\\"bbox\\\":[x0,top,x1,bottom],\\\"columnas\\\":[\\\"encabezado\\\"]}]}. bbox debe usar coordenadas de la página PDF, desde la esquina superior izquierda. Detecta cada tabla completa; no inventes datos."},
-                        {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{contenido}"}},
+                        {"type": "text", "text": "Analiza visualmente esta página PDF como lo haría una persona. Devuelve JSON con la forma {\\\"grillas\\\":[{\\\"bbox\\\":[x0,top,x1,bottom],\\\"columnas\\\":[\\\"encabezado\\\"],\\\"filas\\\":[[\\\"celda\\\"]]}]}. bbox debe usar coordenadas de la página PDF, desde la esquina superior izquierda. Detecta cada tabla completa, identifica visualmente sus columnas y devuelve todas sus filas en el orden correcto, manteniendo cada valor en su columna. Incluye la fila de encabezados en filas. No inventes ni omitas datos; representa las celdas vacías como cadenas vacías."},
+                        {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{contenido}", "detail": "high"}},
                     ]}],
                 }
                 solicitud = urllib.request.Request(
@@ -229,10 +229,42 @@ class PDFService:
                 with urllib.request.urlopen(solicitud, timeout=60) as respuesta:
                     datos = json.loads(respuesta.read())
                 salida = json.loads(datos["choices"][0]["message"]["content"])
-                for grilla in salida.get("grillas", []):
+                if not isinstance(salida, dict) or not isinstance(salida.get("grillas"), list):
+                    raise ValueError("OpenAI devolvió una respuesta visual sin una lista de grillas válida")
+                for grilla in salida["grillas"]:
+                    if not isinstance(grilla, dict):
+                        raise ValueError("OpenAI devolvió una grilla visual inválida")
                     bbox = grilla.get("bbox")
-                    if isinstance(bbox, list) and len(bbox) == 4:
-                        instrucciones.append({"pagina": indice_pagina, "bbox": bbox, "columnas": grilla.get("columnas", [])})
+                    if (
+                        not isinstance(bbox, list)
+                        or len(bbox) != 4
+                        or any(not isinstance(valor, (int, float)) or isinstance(valor, bool) for valor in bbox)
+                    ):
+                        raise ValueError("OpenAI devolvió coordenadas inválidas para una grilla visual")
+                    columnas = grilla.get("columnas")
+                    filas = grilla.get("filas")
+                    if (
+                        not isinstance(columnas, list)
+                        or not isinstance(filas, list)
+                        or any(not isinstance(fila, list) for fila in filas)
+                    ):
+                        raise ValueError("OpenAI devolvió columnas o filas inválidas para una grilla visual")
+                    columnas = [" ".join(str(valor or "").split()) for valor in columnas]
+                    filas = [
+                        [" ".join(str(celda or "").split()) for celda in fila]
+                        for fila in filas
+                    ]
+                    ancho = max([len(columnas)] + [len(fila) for fila in filas])
+                    if ancho == 0 or not filas:
+                        raise ValueError("OpenAI devolvió una grilla visual vacía")
+                    columnas.extend([""] * (ancho - len(columnas)))
+                    filas = [fila + [""] * (ancho - len(fila)) for fila in filas]
+                    instrucciones.append({
+                        "pagina": indice_pagina,
+                        "bbox": bbox,
+                        "columnas": columnas,
+                        "filas": filas,
+                    })
         return instrucciones
 
     def aplicar_instrucciones_visuales(self, ruta_pdf, instrucciones, grillas_existentes):
@@ -247,35 +279,55 @@ class PDFService:
                 x0, top, x1, bottom = [float(valor) for valor in instruccion["bbox"]]
                 if x0 < 0 or top < 0 or x1 > pagina.width or bottom > pagina.height or x1 <= x0 or bottom <= top:
                     continue
-                tabla = pagina.crop((x0, top, x1, bottom)).extract_table()
-                if not tabla:
-                    continue
-                filas = [["" if celda is None else str(celda).strip() for celda in fila] for fila in tabla]
-                columnas = instruccion.get("columnas") or (filas[0] if filas else [])
-                resultado.append({"indice": len(resultado) + 1, "columnas": columnas, "encabezados": columnas, "filas": filas[:10]})
-        return resultado or grillas_existentes
+                filas_visuales = instruccion.get("filas")
+                columnas_visuales = instruccion.get("columnas")
+                if (
+                    not isinstance(filas_visuales, list)
+                    or not filas_visuales
+                    or any(not isinstance(fila, list) for fila in filas_visuales)
+                    or not isinstance(columnas_visuales, list)
+                ):
+                    raise ValueError("OpenAI devolvió filas o columnas visuales inválidas")
+                filas = [
+                    ["" if celda is None else " ".join(str(celda).split()) for celda in fila]
+                    for fila in filas_visuales
+                ]
+                columnas = [" ".join(str(columna or "").split()) for columna in columnas_visuales]
+                ancho = max([len(columnas)] + [len(fila) for fila in filas])
+                if ancho == 0:
+                    raise ValueError("OpenAI devolvió una grilla visual sin columnas")
+                columnas.extend([""] * (ancho - len(columnas)))
+                filas = [fila + [""] * (ancho - len(fila)) for fila in filas]
+                resultado.append({"indice": len(resultado) + 1, "columnas": columnas, "encabezados": columnas, "filas": filas})
+        return resultado
 
-    def procesar_pdf(self, ruta_pdf, mapeos, ruta_salida=None, api_key=None):
-        """Procesa un PDF y devuelve la ruta del XLSX generado.
+    def procesar_pdf(self, ruta_pdf, mapeos, ruta_salida=None, api_key=None, grillas_visuales=None):
+        """Procesa un PDF con análisis visual de OpenAI y genera un XLSX."""
+        if not api_key:
+            raise HTTPException(status_code=503, detail="OPENAI_API_KEY no está configurada")
 
-        Si hay una API key configurada, solicita al modelo instrucciones
-        visuales para las grillas y las aplica mediante pdfplumber. Ante un
-        fallo del conector conserva la extracción convencional.
-        """
         ruta_pdf = Path(ruta_pdf)
         destino = Path(ruta_salida) if ruta_salida else ruta_pdf.with_suffix(".xlsx")
-        grillas = self.extraer_grillas(ruta_pdf)
-        if api_key:
-            try:
+        try:
+            if grillas_visuales is None:
                 instrucciones = self.generar_instrucciones_visuales(ruta_pdf, api_key)
+                if not instrucciones:
+                    raise ValueError("OpenAI no detectó grillas en el PDF")
                 detectadas = self.aplicar_instrucciones_visuales(
                     ruta_pdf, instrucciones, self.consultar_grillas(ruta_pdf)
                 )
-                if instrucciones and detectadas:
-                    grillas = [grilla.get("filas", []) for grilla in detectadas]
-            except Exception:
-                # Un error del servicio LLM no debe impedir el procesamiento usual.
-                pass
+            else:
+                detectadas = grillas_visuales
+            if not detectadas:
+                raise ValueError("OpenAI no devolvió grillas visuales válidas")
+            grillas = [grilla.get("filas", []) for grilla in detectadas]
+        except HTTPException:
+            raise
+        except Exception as error:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Falló el análisis visual del PDF con OpenAI: {error}",
+            ) from error
         try:
             resultados = resolver_columnas_mapeadas(grillas, mapeos)
         except ValueError as error:

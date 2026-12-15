@@ -199,18 +199,38 @@ def procesar_documento(
     if not mapeos:
         raise HTTPException(status_code=422, detail="No hay mapeos de columnas activos")
 
+    if not settings.OPENAI_API_KEY:
+        raise HTTPException(status_code=503, detail="OPENAI_API_KEY no está configurada")
+
     ruta_salida = ruta_pdf.with_suffix(".xlsx")
-    if settings.OPENAI_API_KEY:
-        resultado = PDFService().procesar_pdf(
-            ruta_pdf, mapeos, ruta_salida, api_key=settings.OPENAI_API_KEY
-        )
-    else:
-        resultado = service.procesar_pdf(ruta_pdf, mapeos, ruta_salida)
+    pdf_service = PDFService()
+    instrucciones = pdf_service.generar_instrucciones_visuales(
+        ruta_pdf, settings.OPENAI_API_KEY
+    )
+    grillas = pdf_service.aplicar_instrucciones_visuales(
+        ruta_pdf, instrucciones, pdf_service.consultar_grillas(ruta_pdf)
+    )
+    columnas_extraidas = [grilla.get("columnas", []) for grilla in grillas]
+    resultado = pdf_service.procesar_pdf(
+        ruta_pdf,
+        mapeos,
+        ruta_salida,
+        api_key=settings.OPENAI_API_KEY,
+        grillas_visuales=grillas,
+    )
     ruta_resultado = Path(resultado)
+    # Devolver explícitamente las columnas interpretadas visualmente sin
+    # incluir credenciales ni configuración del servidor en la respuesta.
+    headers = {
+        "X-Columnas-Extraidas": json.dumps(columnas_extraidas, ensure_ascii=False),
+        "X-Resultado-Procesamiento": ruta_resultado.name,
+        "Access-Control-Expose-Headers": "X-Columnas-Extraidas, X-Resultado-Procesamiento",
+    }
     return FileResponse(
         ruta_resultado,
         filename=ruta_resultado.name,
         media_type=MIME_XLSX,
+        headers=headers,
     )
 
 
