@@ -4,6 +4,8 @@ from app.database import Base
 
 
 class Documento(Base):
+    """Documento registrado y archivo de origen consumido por el procesamiento PDF."""
+
     __tablename__ = "documentos"
 
     id = Column(Integer, primary_key=True, index=True)

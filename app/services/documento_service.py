@@ -34,7 +34,7 @@ class DocumentoService:
             raise HTTPException(status_code=404, detail="Documento no encontrado")
         return {"message": "Documento eliminado"}
 
-    def procesar_pdf(self, ruta_pdf, mapeos, ruta_salida=None):
+    def procesar_pdf(self, ruta_pdf, mapeos, ruta_salida=None, api_key=None, grillas_visuales=None):
         """Procesa un PDF usando la interfaz disponible en PDFService.
 
         Se prioriza ``procesar_pdf``, que es la operación pública usada por el
@@ -45,7 +45,13 @@ class DocumentoService:
         pdf_service = PDFService()
         procesar_pdf = getattr(pdf_service, "procesar_pdf", None)
         if callable(procesar_pdf):
-            return procesar_pdf(ruta_pdf, mapeos, ruta_salida)
+            return procesar_pdf(
+                ruta_pdf,
+                mapeos,
+                ruta_salida,
+                api_key=api_key,
+                grillas_visuales=grillas_visuales,
+            )
 
         procesar = getattr(pdf_service, "procesar", None)
         if callable(procesar):

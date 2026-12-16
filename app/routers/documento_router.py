@@ -202,8 +202,8 @@ def obtener_grillas_documento(
 @router.post("/{id}/procesar")
 def procesar_documento(
     id: int,
-    db: Session = Depends(get_db),
     service: DocumentoService = Depends(get_service),
+    mapeo_service: MapeoColumnaService = Depends(get_mapeo_service),
 ):
     """Procesa el PDF asociado y devuelve el Excel generado.
 
@@ -216,9 +216,9 @@ def procesar_documento(
     if ruta_pdf.suffix.lower() != ".pdf":
         raise HTTPException(status_code=400, detail="El documento asociado no es un PDF")
 
-    mapeos = db.query(MapeoColumna).filter(MapeoColumna.activo.is_(True)).order_by(MapeoColumna.id).all()
+    mapeos = mapeo_service.get_mapeos_para_procesamiento()
     if not mapeos:
-        raise HTTPException(status_code=422, detail="No hay mapeos de columnas activos")
+        raise HTTPException(status_code=422, detail="No hay mapeos de columnas activos con origen y destino configurados")
 
     # OpenAI mejora la detección visual, pero los mapeos pueden procesarse
     # usando las grillas convencionales aunque no haya una API key configurada.
@@ -230,7 +230,7 @@ def procesar_documento(
     # conserve las grillas convencionales detectadas en el PDF.
     grillas = pdf_service.detectar_grillas(ruta_pdf, api_key)
     columnas_extraidas = [grilla.get("columnas", []) for grilla in grillas]
-    resultado = pdf_service.procesar_pdf(
+    resultado = service.procesar_pdf(
         ruta_pdf,
         mapeos,
         ruta_salida,

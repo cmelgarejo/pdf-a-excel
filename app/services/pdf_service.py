@@ -7,7 +7,7 @@ import pdfplumber
 from fastapi import HTTPException
 from openpyxl import Workbook
 
-from app.models.mapeocolumna import resolver_columnas_mapeadas
+from app.models.mapeocolumna import aplicar_mapeos_a_grillas as resolver_columnas_mapeadas
 
 
 def _sanitizar_texto_excel(valor):
@@ -356,7 +356,7 @@ class PDFService:
         return resultado
 
     def detectar_grillas(self, ruta_pdf, api_key=None):
-        """Combina la detección visual con la extracción convencional del PDF."""
+        """Combina detecciones visuales y convencionales para el flujo de procesamiento."""
         grillas_convencionales = self.consultar_grillas(ruta_pdf)
         if not api_key:
             return grillas_convencionales

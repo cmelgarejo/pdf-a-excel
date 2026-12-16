@@ -44,6 +44,10 @@ class MapeoColumnaService:
             mapeo for mapeo in self.get_mapeos_activos()
             if _campo(mapeo, "columna_entrada") is not None
             and str(_campo(mapeo, "columna_salida") or "").strip()
+            and (
+                _campo(mapeo, "indice_grilla_pdf") is not None
+                or _campo(mapeo, "numero_grilla") is not None
+            )
         ]
 
     def filtrar_columnas_seleccionadas(self, grillas, seleccion):
@@ -82,6 +86,7 @@ class MapeoColumnaService:
                 columna_entrada=encabezado,
                 columna_salida=encabezado,
                 indice_grilla_pdf=columna["indice_grilla_pdf"],
+                numero_grilla=columna["indice_grilla_pdf"],
             )))
         return guardadas
 

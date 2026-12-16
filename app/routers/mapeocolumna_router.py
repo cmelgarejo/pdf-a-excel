@@ -50,22 +50,18 @@ def get_all(
         None,
         description='Filtros en JSON: [{"campo":"debe","op":">","valor":1000}]',
     ),
-    db: Session = Depends(get_db),
+    service: MapeoColumnaService = Depends(get_service),
 ):
-    """Lista los registros, creando campos faltantes en bases ya existentes."""
-    asegurar_columna_numero_grilla(db)
+    """Lista los registros a través del servicio y crea campos faltantes en bases existentes."""
+    lista_filtros = None
     if filtros:
         try:
             parsed = json.loads(filtros)
-            if not isinstance(parsed, list):
-                parsed = None
+            if isinstance(parsed, list):
+                lista_filtros = parsed
         except (TypeError, json.JSONDecodeError):
-            parsed = None
-    resultado = db.execute(text(
-        "SELECT id, nombre, columna_entrada, columna_salida, numero_grilla, "
-        "indice_grilla_pdf, activo FROM mapeocolumnas ORDER BY id"
-    ))
-    return [dict(fila._mapping) for fila in resultado]
+            pass
+    return service.get_all(lista_filtros)
 
 
 @router.post("/seleccion")

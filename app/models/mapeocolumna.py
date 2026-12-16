@@ -14,6 +14,7 @@ class MapeoColumna(Base):
     nombre = Column(String, nullable=False)
     columna_entrada = Column(String)
     columna_salida = Column(String)
+    # Ambos campos representan la grilla seleccionada; se conservan para compatibilidad.
     indice_grilla_pdf = Column(Integer)
     numero_grilla = Column(Integer)
     activo = Column(Boolean, default=True)
