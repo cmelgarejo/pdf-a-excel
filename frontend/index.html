@@ -103,6 +103,116 @@
     .nx-error{background:var(--err-dim);border:1px solid rgba(211,63,52,.25);
       border-radius:10px;padding:11px 14px;font-size:13px;color:var(--err);
       margin-bottom:14px}
+    /* Pulido visual para las pantallas React existentes: jerarquía clara,
+       superficies consistentes y controles cómodos en escritorio y móvil. */
+    :root {
+      --blue:#2458c6; --cyan:#28a9b8; --bg:#f3f6fb; --panel:#fff;
+      --panel2:#f7f9fc; --raised:#edf2f9; --line:rgba(24,39,63,.09);
+      --line2:rgba(24,39,63,.16); --ink:#18273f; --muted:#53647a;
+      --faint:#68798e; --brand-dim:#edf3ff;
+    }
+    body { background:var(--bg); }
+    body::before {
+      background:radial-gradient(900px 520px at 100% 0%,rgba(36,88,198,.09),transparent 62%),
+        radial-gradient(700px 440px at 0% 100%,rgba(40,169,184,.07),transparent 60%);
+    }
+    .nx-shell { max-width:1180px; padding:40px 32px 88px; }
+    .nx-title { font-size:clamp(26px,3vw,34px); letter-spacing:-.04em; }
+    .nx-sub { max-width:760px; font-size:14px; line-height:1.7; margin:8px 0 26px; }
+    .nx-nav { gap:8px; margin-bottom:26px; border-bottom-color:var(--line2); }
+    .nx-tab { padding:10px 16px; border-radius:10px 10px 0 0; }
+    .nx-card { border-radius:16px; box-shadow:0 2px 5px rgba(24,39,63,.035),0 16px 38px -24px rgba(24,39,63,.24); }
+    .nx-card-head { padding:16px 20px; }
+    .nx-card-head h2 { font-size:15px; }
+    .nx-card-body { padding:22px; }
+    .nx-btn { min-height:38px; padding:9px 15px; }
+    .nx-btn.primary { background:linear-gradient(135deg,#2458c6,#3286d6); box-shadow:0 4px 12px rgba(36,88,198,.18); }
+    .nx-btn.primary:hover { transform:translateY(-1px); box-shadow:0 7px 16px rgba(36,88,198,.24); }
+    .nx-btn:disabled { opacity:.62; cursor:not-allowed; }
+    .nx-field input,.nx-field select { min-height:42px; }
+    table.nx-table th { padding:12px 16px; }
+    table.nx-table td { padding:13px 16px; }
+    table.nx-table tbody tr { transition:background-color .15s ease; }
+    .nx-empty,.nx-loading { padding:52px 20px; }
+    .nx-filtro { padding:12px 16px; }
+    button { font-family:var(--ui); }
+    .nx-header { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; margin-bottom:28px; }
+    .nx-header-copy { min-width:0; }
+    .nx-eyebrow { color:var(--blue); font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; margin-bottom:5px; }
+    .nx-btn:focus-visible, .nx-tab:focus-visible, input:focus-visible, select:focus-visible {
+      outline:3px solid rgba(36,88,198,.38); outline-offset:3px;
+    }
+    .nx-btn:hover:not(:disabled) { transform:translateY(-1px); }
+    .nx-btn:active:not(:disabled) { transform:translateY(0); }
+    input:not([type="checkbox"]):focus-visible, select:focus-visible {
+      border-color:var(--blue); box-shadow:0 0 0 3px rgba(36,88,198,.12);
+    }
+    .nx-nav { min-width:0; }
+    .nx-card { min-width:0; }
+    table.nx-table { max-width:100%; }
+    @media (max-width:700px) {
+      .nx-shell { width:100%; padding:24px 16px 88px; }
+      .nx-header { align-items:flex-start; flex-direction:column; gap:12px; }
+      .nx-header .nx-btn { align-self:flex-start; }
+      .nx-nav { overflow-x:auto; flex-wrap:nowrap; padding:0 2px 6px; scrollbar-width:thin; }
+      .nx-tab { flex:0 0 auto; white-space:nowrap; }
+      .nx-card-body { padding:16px; }
+      .nx-card { overflow-x:auto; overscroll-behavior-x:contain; }
+      table.nx-table { min-width:620px; }
+      .nx-acciones { flex-wrap:wrap; }
+      .nx-btnrow { align-items:stretch; }
+      .nx-btnrow .nx-btn { flex:1 1 auto; }
+      .nx-filtro { align-items:flex-start; flex-direction:column; }
+    }
+    @media (max-width:420px) {
+      .nx-shell { padding-right:12px; padding-left:12px; }
+      .nx-title { font-size:26px; }
+      .nx-tab { padding:9px 12px; }
+    }
+    .nx-login { background:rgba(255,255,255,.82); border:1px solid var(--line); box-shadow:0 24px 70px -34px rgba(24,39,63,.34); }
+    .nx-login input { min-height:46px; border:1px solid var(--line2); border-radius:10px; padding:11px 13px; font:inherit; color:var(--ink); transition:border-color .15s,box-shadow .15s; }
+    .nx-login input:focus { outline:none; border-color:var(--blue); box-shadow:0 0 0 4px rgba(36,88,198,.12); }
+    .nx-login button { min-height:44px; border-radius:10px; transition:transform .15s,box-shadow .15s,background .15s; }
+    .nx-login button:hover:not(:disabled) { transform:translateY(-1px); box-shadow:0 7px 18px rgba(36,88,198,.2); }
+    .nx-login-error { background:var(--err-dim); border:1px solid rgba(211,63,52,.25); border-radius:10px; padding:11px 14px; color:var(--err); font-size:13px; margin-bottom:16px; }
+    .nx-page-actions { margin-top:0; margin-bottom:18px; }
+    .nx-card-body > p[role="status"] { margin:10px 0; padding:10px 12px; border-radius:9px; background:var(--brand-dim); color:var(--muted); font-size:13px; }
+    .nx-chat-launch { position:fixed; z-index:10; right:24px; bottom:24px; min-height:46px; padding:0 20px; border:0; border-radius:24px; background:linear-gradient(135deg,#2458c6,#3286d6); color:#fff; font:600 14px var(--ui); cursor:pointer; box-shadow:0 8px 24px rgba(36,88,198,.28); transition:transform .15s,box-shadow .15s; }
+    .nx-chat-launch:hover { transform:translateY(-2px); box-shadow:0 11px 28px rgba(36,88,198,.34); }
+    .nx-chat { position:fixed; z-index:10; right:24px; bottom:24px; width:min(380px,calc(100vw - 32px)); max-height:min(520px,calc(100vh - 48px)); display:flex; flex-direction:column; border:1px solid var(--line2); border-radius:16px; background:var(--panel); box-shadow:0 20px 60px rgba(24,39,63,.22); overflow:hidden; }
+    .nx-chat-head { display:flex; justify-content:space-between; align-items:center; padding:13px 16px; border-bottom:1px solid var(--line); background:var(--panel2); }
+    .nx-chat-messages { flex:1; min-height:120px; overflow-y:auto; padding:14px; font-size:13px; }
+    .nx-chat-message { width:fit-content; max-width:90%; margin-bottom:10px; padding:9px 12px; border-radius:12px; background:var(--panel2); color:var(--ink); overflow-wrap:anywhere; }
+    .nx-chat-message.user { margin-left:auto; background:var(--brand-dim); color:var(--blue); }
+    .nx-chat-compose { display:flex; gap:8px; padding:10px; border-top:1px solid var(--line); }
+    .nx-chat-compose input { flex:1; min-width:0; border:1px solid var(--line2); border-radius:9px; padding:10px 12px; font:inherit; }
+    .nx-chat-compose button { border:0; border-radius:9px; padding:0 16px; background:var(--blue); color:#fff; font-weight:600; cursor:pointer; }
+    .nx-chat-compose button:disabled { background:#94a3b8; cursor:not-allowed; }
+    @media (max-width:700px) {
+      .nx-chat,.nx-chat-launch { right:16px; bottom:16px; }
+      .nx-chat { max-height:calc(100dvh - 32px); }
+    }
+    .nx-main { min-width:0; }
+    .nx-page-actions { display:flex; justify-content:flex-end; }
+    .nx-error[role="alert"] { display:flex; align-items:flex-start; gap:8px; }
+    .nx-card-body > p[role="status"], .nx-card-body > div[role="status"] { margin:12px 0; padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:var(--panel2); color:var(--muted); font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
+    .nx-card-body ol { display:grid; gap:8px; margin:12px 0; padding-left:24px; }
+    .nx-card-body ol li { padding:8px 10px; border:1px solid var(--line); border-radius:9px; background:var(--panel2); }
+    .nx-card-body ol label, .nx-field label:has(input[type="checkbox"]) { display:flex; align-items:center; gap:9px; cursor:pointer; }
+    input[type="checkbox"] { accent-color:var(--blue); width:17px; height:17px; flex:0 0 auto; }
+    .nx-chat { right:24px; bottom:24px; width:min(380px,calc(100vw - 32px)); max-height:min(520px,calc(100vh - 48px)); }
+    .nx-chat-head { background:var(--panel2); }
+    .nx-chat-compose input:focus-visible { outline:3px solid rgba(36,88,198,.2); outline-offset:-3px; }
+    .nx-chat-compose button { min-height:40px; transition:filter .15s,transform .15s; }
+    .nx-chat-compose button:hover:not(:disabled) { filter:brightness(1.08); transform:translateY(-1px); }
+    @media (max-width:700px) {
+      .nx-page-actions { justify-content:stretch; }
+      .nx-page-actions .nx-btn { width:100%; }
+      .nx-chat { right:16px; bottom:16px; }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      *,*::before,*::after { scroll-behavior:auto !important; transition:none !important; }
+    }
   </style>
 </head>
 <body>

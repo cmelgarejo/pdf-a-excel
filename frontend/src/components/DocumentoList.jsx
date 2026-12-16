@@ -156,11 +156,11 @@ export default function DocumentoList({ onNuevo, onEditar, onMapearColumna, filt
 
   return (
     <div>
-      <div className="nx-btnrow" style={{ marginTop: 0, marginBottom: 18 }}>
-        <button className="nx-btn primary" onClick={onNuevo}>+ Nuevo Documento</button>
+      <div className="nx-btnrow nx-page-actions">
+        <button type="button" className="nx-btn primary" onClick={onNuevo}>+ Nuevo documento</button>
       </div>
 
-      {error && <div className="nx-error">{error}</div>}
+      {error && <div className="nx-error" role="alert">{error}</div>
 
       {filtro && (
         <div className="nx-filtro">
@@ -176,9 +176,9 @@ export default function DocumentoList({ onNuevo, onEditar, onMapearColumna, filt
           <h2>Documentos</h2>
         </div>
         {cargando ? (
-          <div className="nx-loading">Cargando...</div>
+          <div className="nx-loading" role="status" aria-live="polite">Cargando documentos…</div>
         ) : items.length === 0 ? (
-          <div className="nx-empty">No hay registros todavía.</div>
+          <div className="nx-empty"><strong>No hay documentos todavía</strong><p style={{ marginTop: 6 }}>Cargá un PDF para empezar a consultar sus grillas.</p></div>
         ) : (
           <table className="nx-table">
             <thead>

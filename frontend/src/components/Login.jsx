@@ -27,32 +27,23 @@ export default function Login({ onEntrar }) {
   const listo = email.trim() && password && !entrando
 
   return (
-    <div style={{
-      minHeight: '100vh', display: 'grid', placeItems: 'center',
-      background: '#eef2f7',
-      fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif",
-    }}>
-      <div style={{
-        width: 360, maxWidth: '90vw', background: '#fff',
-        borderRadius: 12, padding: 32,
-        boxShadow: '0 4px 24px rgba(0,0,0,.08)',
-      }}>
-        <h1 style={{ fontSize: 22, margin: 0, color: '#1a202c' }}>Iniciar sesión</h1>
-        <p style={{ fontSize: 13, color: '#718096', margin: '6px 0 24px' }}>
-          Sistema generado por Nuxflow
+    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 20 }}>
+      <div className="nx-card nx-login" style={{ width: 420, maxWidth: '100%', padding: 'clamp(24px, 5vw, 40px)' }}>
+        <p style={{ color: 'var(--blue)', fontSize: 12, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', marginBottom: 8 }}>PDF a Excel</p>
+        <h1 style={{ fontSize: 26, margin: 0, color: 'var(--ink)', letterSpacing: '-.03em' }}>Iniciar sesión</h1>
+        <p style={{ fontSize: 14, color: 'var(--muted)', margin: '8px 0 24px' }}>
+          Ingresá tus credenciales para continuar.
         </p>
 
         {error && (
-          <div style={{
-            background: '#fff5f5', border: '1px solid #feb2b2', borderRadius: 8,
-            padding: '10px 12px', fontSize: 13, color: '#c53030', marginBottom: 16,
-          }}>
+          <div className="nx-login-error" role="alert">
             {error}
           </div>
         )}
 
-        <label style={etiqueta}>Email</label>
+        <label htmlFor="login-email" style={etiqueta}>Email</label>
         <input
+          id="login-email"
           ref={emailRef}
           type="email"
           value={email}
@@ -62,8 +53,9 @@ export default function Login({ onEntrar }) {
           style={campo}
         />
 
-        <label style={etiqueta}>Contraseña</label>
+        <label htmlFor="login-password" style={etiqueta}>Contraseña</label>
         <input
+          id="login-password"
           type="password"
           value={password}
           onChange={e => setPassword(e.target.value)}

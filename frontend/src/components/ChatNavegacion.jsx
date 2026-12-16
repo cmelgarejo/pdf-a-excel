@@ -168,41 +168,45 @@ export default function ChatNavegacion({ onNavegar, onConsultar }) {
     return (
       <button
         onClick={() => setAbierto(true)}
+        className="nx-chat-launch"
         style={{
           position: 'fixed', bottom: 24, right: 24, padding: '12px 20px',
           borderRadius: 24, border: 'none', background: '#2563eb', color: 'white',
           cursor: 'pointer', fontSize: 15, boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
         }}
       >
-        Asistente
+        <span aria-hidden="true" style={{ marginRight: 8 }}>✦</span>Asistente
       </button>
     )
   }
 
   return (
-    <div style={{
-      position: 'fixed', bottom: 24, right: 24, width: 320, maxHeight: 420,
+    <section className="nx-chat" aria-label="Asistente de navegación" style={{
+      position: 'fixed', bottom: 24, right: 24, width: 'min(360px, calc(100vw - 32px)', maxHeight: 480,
       display: 'flex', flexDirection: 'column',
-      border: '1px solid #ddd', borderRadius: 12, background: 'white',
-      boxShadow: '0 4px 16px rgba(0,0,0,0.15)', overflow: 'hidden',
+      border: '1px solid var(--line2)', borderRadius: 16, background: 'var(--panel)',
+      boxShadow: '0 16px 44px rgba(24,39,63,.2)', overflow: 'hidden', zIndex: 10,
     }}>
-      <div style={{
+      <div className="nx-chat-head" style={{
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
         padding: '10px 14px', borderBottom: '1px solid #eee', background: '#f8f9fa',
       }}>
         <strong style={{ fontSize: 14 }}>Asistente</strong>
         <button
+          type="button"
+          aria-label="Cerrar asistente"
           onClick={() => setAbierto(false)}
-          style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 18 }}
+          style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 22, color: 'var(--muted)', padding: '2px 8px' }}
         >
           ×
         </button>
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: 12, fontSize: 14 }}>
+      <div className="nx-chat-messages" role="log" aria-live="polite" aria-relevant="additions" style={{ flex: 1, overflowY: 'auto', padding: 12, fontSize: 14 }}>
         {mensajes.map((m, i) => (
           <div
             key={i}
+            className={`nx-chat-message${m.de === 'usuario' ? ' user' : ''}`}
             style={{
               marginBottom: 10,
               textAlign: m.de === 'usuario' ? 'right' : 'left',
@@ -214,8 +218,9 @@ export default function ChatNavegacion({ onNavegar, onConsultar }) {
         ))}
       </div>
 
-      <div style={{ display: 'flex', borderTop: '1px solid #eee' }}>
+      <div className="nx-chat-compose" style={{ display: 'flex', borderTop: '1px solid #eee' }}>
         <input
+          aria-label="Escribí una consulta o pantalla"
           value={texto}
           onChange={e => setTexto(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') enviar() }}
@@ -223,6 +228,7 @@ export default function ChatNavegacion({ onNavegar, onConsultar }) {
           style={{ flex: 1, padding: 10, border: 'none', outline: 'none', fontSize: 14 }}
         />
         <button
+          type="button"
           onClick={enviar}
           disabled={cargando}
           style={{ padding: '10px 16px', border: 'none',
@@ -232,6 +238,6 @@ export default function ChatNavegacion({ onNavegar, onConsultar }) {
           {cargando ? '...' : 'Ir'}
         </button>
       </div>
-    </div>
+    </section>
   )
 }

@@ -46,21 +46,21 @@ export default function MapeoColumnaForm({ item, onGuardado, onCancelar }) {
     <form onSubmit={handleSubmit}>
       <div className="nx-card">
         <div className="nx-card-head">
-          <h2>{editando ? 'Editar' : 'Nuevo'} MapeoColumna</h2>
+          <h2>{editando ? 'Editar mapeo' : 'Nuevo mapeo de columna'}</h2>
         </div>
         <div className="nx-card-body">
-          {error && <div className="nx-error">{error}</div>}
+          {error && <div className="nx-error" role="alert">{error</div>}
 
           <div className="nx-field">
-            <label htmlFor="nombre">nombre</label>
-            <input id="nombre" type="text" value={form.nombre} onChange={e => setForm({ ...form, nombre: e.target.value })} />
+            <label htmlFor="nombre">Nombre del mapeo</label>
+            <input id="nombre" type="text" placeholder="Ej.: Fecha de emisión" value={form.nombre} onChange={e => setForm({ ...form, nombre: e.target.value })} />
           </div>
           <div className="nx-field">
             <label htmlFor="columna_entrada">columna entrada</label>
             <input id="columna_entrada" type="text" value={form.columna_entrada} onChange={e => setForm({ ...form, columna_entrada: e.target.value })} />
           </div>
           {item?.encabezado != null && (
-            <p role="status">Columna seleccionada: {item.encabezado || item.columna_entrada || '(sin encabezado)'}</p>
+            <p className="nx-selection-note" role="status">Columna seleccionada: {item.encabezado || item.columna_entrada || '(sin encabezado)'}</p>
           )}
           <div className="nx-field">
             <label htmlFor="columna_salida">columna salida</label>
