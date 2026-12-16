@@ -35,11 +35,11 @@ export default function MapeoColumnaList({ onNuevo, onEditar, filtro }) {
 
   return (
     <div>
-      <div className="nx-btnrow nx-page-actions">
-        <button type="button" className="nx-btn primary" onClick={onNuevo}>+ Nuevo mapeo</button>
+      <div className="nx-btnrow" style={{ marginTop: 0, marginBottom: 18 }}>
+        <button className="nx-btn primary" onClick={onNuevo}>+ Nuevo MapeoColumna</button>
       </div>
 
-      {error && <div className="nx-error" role="alert">{error}</div>
+      {error && <div className="nx-error">{error}</div>}
 
       {filtro && (
         <div className="nx-filtro">
@@ -52,12 +52,12 @@ export default function MapeoColumnaList({ onNuevo, onEditar, filtro }) {
 
       <div className="nx-card">
         <div className="nx-card-head">
-          <h2>Mapeos de columnas</h2>
+          <h2>MapeoColumnas</h2>
         </div>
         {cargando ? (
-          <div className="nx-loading" role="status" aria-live="polite">Cargando mapeos…</div>
+          <div className="nx-loading">Cargando...</div>
         ) : items.length === 0 ? (
-          <div className="nx-empty"><strong>No hay mapeos todavía</strong><p style={{ marginTop: 6 }}>Creá un mapeo para reutilizar columnas al procesar documentos.</p></div>
+          <div className="nx-empty">No hay registros todavía.</div>
         ) : (
           <table className="nx-table">
             <thead>

@@ -159,13 +159,12 @@ export default function App() {
 
   return (
     <div className="nx-shell">
-      <header className="nx-header">
-        <div className="nx-header-copy">
-          <p className="nx-eyebrow">Gestión de documentos</p>
+      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 20 }}>
+        <div>
           <h1 className="nx-title">PDF a Excel</h1>
-          <p className="nx-sub">Consultá las grillas detectadas, elegí las columnas que necesitás y administrá tus mapeos desde un solo lugar.</p>
+          <p className="nx-sub">En Documentos, consultá las grillas detectadas: cada una tiene su propia pestaña y muestra su vista previa al seleccionarla. También podés elegir las columnas que necesitás mapear y luego administrar esos mapeos.</p>
         </div>
-        <button type="button" className="nx-btn" onClick={cerrarSesion} aria-label="Cerrar sesión">
+        <button type="button" className="nx-button" onClick={cerrarSesion}>
           Cerrar sesión
         </button>
       </header>
@@ -184,7 +183,7 @@ export default function App() {
         ))}
       </nav>
 
-      <main className="nx-main">
+      <main>
         <div hidden={!mostrarListaDocumento}>
           <DocumentoList
             onNuevo={abrirNuevo}

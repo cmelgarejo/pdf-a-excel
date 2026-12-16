@@ -46,18 +46,16 @@ export default function DocumentoForm({ item, onGuardado, onCancelar }) {
     <form onSubmit={handleSubmit}>
       <div className="nx-card">
         <div className="nx-card-head">
-          <h2>{item ? 'Editar documento' : 'Nuevo documento'}</h2>
+          <h2>{item ? 'Editar' : 'Nuevo'} Documento</h2>
         </div>
         <div className="nx-card-body">
-          {error && <div className="nx-error" role="alert">{error}</div>}
+          {error && <div className="nx-error">{error}</div>}
 
           <div className="nx-field">
             <label htmlFor="nombre">nombre</label>
             <input
               id="nombre"
               type="text"
-              autoComplete="off"
-              placeholder="Ej.: Factura de proveedor"
               value={form.nombre}
               onChange={e => setForm({ ...form, nombre: e.target.value })}
             />

@@ -4,11 +4,6 @@ import App from './App.jsx'
 
 const rootElement = document.getElementById('root')
 
-if (rootElement) {
-  document.documentElement.lang = 'es'
-  document.title = 'PDF a Excel | Gestión de documentos'
-}
-
 // Elimina de la interfaz el subtexto de atribución, incluso si se vuelve a
 // renderizar el componente que lo contiene.
 const observador = new MutationObserver(() => {
