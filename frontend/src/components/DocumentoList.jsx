@@ -15,9 +15,11 @@ export default function DocumentoList({ onNuevo, onEditar, onMapearColumna, filt
   const [seleccionValidada, setSeleccionValidada] = useState({})
   const grillasConsultadas = useRef(new Set())
 
+  const filtrosSerializados = JSON.stringify(filtro?.filtros ?? null)
+
   useEffect(() => {
     cargarLista()
-  }, [filtro])
+  }, [filtrosSerializados])
 
   useEffect(() => {
     items.forEach(item => {

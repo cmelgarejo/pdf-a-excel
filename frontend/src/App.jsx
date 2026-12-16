@@ -12,10 +12,26 @@ function OpenAIConnector() {
   const [mensaje, setMensaje] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [cargando, setCargando] = useState(true)
+  const [configurado, setConfigurado] = useState(false)
 
   useEffect(() => {
-    // La clave se mantiene en memoria en el backend y no se devuelve al cliente.
-    setCargando(false)
+    let activo = true
+    async function consultarConfiguracion() {
+      try {
+        const base = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/u, '')
+        const respuesta = await fetch(`${base}/api/v1/documentos/conector-openai`, {
+          headers: { ...headersAuth() },
+        })
+        const cuerpo = await respuesta.json().catch(() => null)
+        if (activo && respuesta.ok) setConfigurado(cuerpo?.configurado === true)
+      } catch {
+        // Si no se puede consultar el estado, se permite configurar la clave igualmente.
+      } finally {
+        if (activo) setCargando(false)
+      }
+    }
+    consultarConfiguracion()
+    return () => { activo = false }
   }, [])
 
   async function guardar(evento) {
@@ -23,7 +39,7 @@ function OpenAIConnector() {
     setGuardando(true)
     setMensaje('')
     try {
-      const base = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '')
+      const base = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/u, '')
       const respuesta = await fetch(`${base}/api/v1/documentos/conector-openai`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headersAuth() },
@@ -36,6 +52,8 @@ function OpenAIConnector() {
       if (cuerpo?.configurado !== true) {
         throw new Error('El servidor no confirmó que guardó la API key')
       }
+      setConfigurado(true)
+      setApiKey('')
       setMensaje('API key guardada y disponible para el procesamiento LLM/AI.')
     } catch (error) {
       setMensaje(error.message)
@@ -46,7 +64,7 @@ function OpenAIConnector() {
 
   return <form onSubmit={guardar}>
     <label htmlFor="openai-api-key">API key</label>
-    <input id="openai-api-key" type="password" autoComplete="new-password" value={apiKey} onChange={e => setApiKey(e.target.value)} required disabled={cargando} style={{ display: 'block', width: '100%', margin: '8px 0 12px' }} />
+    <input id="openai-api-key" type="password" autoComplete="new-password" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder={configurado ? 'API key configurada, reemplaza...' : ''} required disabled={cargando} style={{ display: 'block', width: '100%', margin: '8px 0 12px' }} />
     <button className="nx-button" type="submit" disabled={guardando || cargando}>{cargando ? 'Recuperando…' : guardando ? 'Guardando…' : 'Guardar API key'}</button>
     {mensaje && <p role="status">{mensaje}</p>}
   </form>
@@ -89,7 +107,7 @@ export default function App() {
   const [refrescar, setRefrescar] = useState(0)
   const [filtro, setFiltro] = useState(null)
 
-  const filtroActivo = filtro && filtro.entidad === entidad
+  const filtroActivo = filtro
     ? { ...filtro, onLimpiar: () => setFiltro(null) }
     : null
 
@@ -97,7 +115,6 @@ export default function App() {
     setEntidad(nueva)
     setVista('lista')
     setItemEditando(null)
-    setFiltro(null)
     setRefrescar(r => r + 1)
   }
 
@@ -137,8 +154,8 @@ export default function App() {
   if (verificando) return null
   if (!usuario) return <Login onEntrar={setUsuario} />
 
-  const Lista = entidad === 'Documento' ? DocumentoList : MapeoColumnaList
   const Formulario = entidad === 'Documento' ? DocumentoForm : MapeoColumnaForm
+  const mostrarListaDocumento = entidad === 'Documento' && vista === 'lista'
 
   return (
     <div className="nx-shell">
@@ -167,21 +184,37 @@ export default function App() {
       </nav>
 
       <main>
-        {entidad === 'ConectorOpenAI' ? (
-          <section className="nx-card" style={{ padding: 20, maxWidth: 600 }}>
-            <h2>Conector OpenAI</h2>
-            <p>Configurá la API key para solicitar instrucciones visuales de detección de grillas en PDF y procesar documentos con LLM/AI. La clave queda disponible en memoria para el procesamiento.</p>
-            <OpenAIConnector />
-          </section>
-        ) : vista === 'lista' ? (
-          <Lista
-            refrescar={refrescar}
+        <div hidden={!mostrarListaDocumento}>
+          <DocumentoList
             onNuevo={abrirNuevo}
             onEditar={abrirEditar}
             onMapearColumna={mapearColumnaSeleccionada}
             filtro={filtroActivo}
           />
-        ) : (
+        </div>
+        <div hidden={entidad !== 'ConectorOpenAI'}>
+          <section className="nx-card" style={{ padding: 20, maxWidth: 600 }}>
+            <h2>Conector OpenAI</h2>
+            <p>Configurá la API key para solicitar instrucciones visuales de detección de grillas en PDF y procesar documentos con LLM/AI. La clave queda disponible en memoria para el procesamiento.</p>
+            <OpenAIConnector />
+          </section>
+        </div>
+        <div hidden={entidad !== 'MapeoColumna' || vista !== 'lista'}>
+          <MapeoColumnaList
+            refrescar={refrescar}
+            onNuevo={abrirNuevo}
+            onEditar={abrirEditar}
+            filtro={filtroActivo}
+          />
+        </div>
+        {entidad === 'MapeoColumna' && vista !== 'lista' && (
+          <MapeoColumnaForm
+            item={itemEditando}
+            onGuardado={volverALista}
+            onCancelar={volverALista}
+          />
+        )}
+        {entidad === 'Documento' && vista !== 'lista' && (
           <Formulario
             item={itemEditando}
             onGuardado={volverALista}

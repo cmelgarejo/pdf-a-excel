@@ -21,15 +21,26 @@ def _sanitizar_texto_excel(valor):
 
 
 class PDFService:
-    """Extrae grillas de PDF y genera XLSX respetando los mapeos activos."""
+    """Extrae grillas de PDF, genera XLSX y crea PDFs de ejemplo para demos."""
 
     def extraer_grillas(self, ruta_pdf):
         """Extrae grillas y limpia caracteres de control de las celdas."""
         grillas = []
         with pdfplumber.open(ruta_pdf) as pdf:
             for pagina in pdf.pages:
-                for grilla in pagina.extract_tables() or []:
-                    grillas.append([
+                grillas_pagina = set()
+                tablas = pagina.extract_tables() or []
+                # Los PDFs con bordes ausentes o irregulares pueden no producir
+                # tablas con la estrategia predeterminada. Intentar también
+                # agrupar el texto por alineación para no perder esas grillas.
+                tablas_texto = pagina.extract_tables(table_settings={
+                    "vertical_strategy": "text",
+                    "horizontal_strategy": "text",
+                    "text_x_tolerance": 3,
+                    "text_y_tolerance": 3,
+                }) or []
+                for grilla in tablas + tablas_texto:
+                    limpia = [
                         [
                             "" if celda is None else "".join(
                                 caracter for caracter in str(celda)
@@ -38,7 +49,14 @@ class PDFService:
                             for celda in fila
                         ]
                         for fila in grilla
-                    ])
+                    ]
+                    contenido = tuple(tuple(fila) for fila in limpia)
+                    # Deduplicar las estrategias de extracción dentro de la
+                    # página actual, pero conservar tablas iguales en páginas
+                    # distintas: pueden ser grillas diferentes del documento.
+                    if contenido and contenido not in grillas_pagina:
+                        grillas_pagina.add(contenido)
+                        grillas.append(limpia)
         return grillas
 
     def consultar_grillas(self, ruta_pdf):
@@ -298,28 +316,146 @@ class PDFService:
                     raise ValueError("OpenAI devolvió una grilla visual sin columnas")
                 columnas.extend([""] * (ancho - len(columnas)))
                 filas = [fila + [""] * (ancho - len(fila)) for fila in filas]
-                resultado.append({"indice": len(resultado) + 1, "columnas": columnas, "encabezados": columnas, "filas": filas})
+                resultado.append({"indice": len(resultado) + 1, "columnas": columnas, "encabezados": columnas, "filas": filas, "bbox": instruccion["bbox"]})
         return resultado
+
+    def combinar_grillas(self, grillas_visuales, grillas_convencionales):
+        """Completa la detección visual con grillas convencionales que haya omitido."""
+        resultado = list(grillas_visuales or [])
+
+        def contenido_normalizado(grilla):
+            return tuple(
+                tuple(" ".join(str(celda or "").split()) for celda in fila)
+                for fila in grilla.get("filas", [])
+                if any(str(celda or "").strip() for celda in fila)
+            )
+
+        def mismos_limites(a, b):
+            bbox_a = a.get("bbox")
+            bbox_b = b.get("bbox")
+            return (
+                isinstance(bbox_a, (list, tuple))
+                and isinstance(bbox_b, (list, tuple))
+                and len(bbox_a) == len(bbox_b) == 4
+                and all(abs(float(x) - float(y)) < 1 for x, y in zip(bbox_a, bbox_b))
+            )
+
+        for grilla in grillas_convencionales or []:
+            contenido = contenido_normalizado(grilla)
+            if not contenido:
+                continue
+            # No deduplicar por contenido: dos grillas diferentes pueden
+            # contener las mismas filas. Solo se consideran duplicadas cuando
+            # la detección visual proporciona los mismos límites.
+            duplicada = any(
+                mismos_limites(grilla_existente, grilla)
+                for grilla_existente in resultado
+            )
+            if not duplicada:
+                resultado.append(grilla)
+        return resultado
+
+    def detectar_grillas(self, ruta_pdf, api_key=None):
+        """Combina la detección visual con la extracción convencional del PDF."""
+        grillas_convencionales = self.consultar_grillas(ruta_pdf)
+        if not api_key:
+            return grillas_convencionales
+        try:
+            instrucciones = self.generar_instrucciones_visuales(ruta_pdf, api_key)
+            grillas_visuales = self.aplicar_instrucciones_visuales(
+                ruta_pdf, instrucciones, grillas_convencionales
+            ) if instrucciones else []
+            return self.combinar_grillas(grillas_visuales, grillas_convencionales)
+        except Exception:
+            # Una falla o respuesta vacía del modelo no debe descartar la
+            # extracción convencional de tablas del PDF.
+            return grillas_convencionales
+
+    def generar_pdf_demo_grillas(self, ruta_salida):
+        """Genera un PDF de ejemplo con grillas para probar el mapeo de columnas."""
+        ruta_salida = Path(ruta_salida)
+        grillas = [
+            {
+                "titulo": "Ventas",
+                "columnas": ["Fecha", "Producto", "Cantidad", "Importe"],
+                "filas": [
+                    ["2026-01-15", "Cuaderno", "12", "3600.00"],
+                    ["2026-01-16", "Lapicera", "25", "5000.00"],
+                    ["2026-01-17", "Carpeta", "8", "6400.00"],
+                    ["2026-01-18", "Regla", "15", "2250.00"],
+                ],
+            },
+            {
+                "titulo": "Clientes",
+                "columnas": ["Codigo", "Nombre", "Provincia", "Activo"],
+                "filas": [
+                    ["C-101", "Ana Perez", "Buenos Aires", "Si"],
+                    ["C-102", "Luis Gomez", "Cordoba", "Si"],
+                    ["C-103", "Marta Diaz", "Santa Fe", "No"],
+                    ["C-104", "Juan Ruiz", "Mendoza", "Si"],
+                ],
+            },
+        ]
+        comandos = ["BT /F1 18 Tf 50 790 Td (Demo de mapeo de grillas - ejemplo descargable) Tj ET"]
+        for indice, grilla in enumerate(grillas):
+            top = 735 - indice * 310
+            comandos.append(f"BT /F1 13 Tf 50 {top} Td ({grilla['titulo']}) Tj ET")
+            filas = [grilla["columnas"]] + grilla["filas"]
+            anchos = [100, 170, 100, 100]
+            alto_fila = 30
+            x0, y0 = 50, top - 20
+            ancho_total = sum(anchos)
+            alto_total = alto_fila * len(filas)
+            comandos.append(f"{x0} {y0} m {x0 + ancho_total} {y0} l {x0 + ancho_total} {y0 - alto_total} l {x0} {y0 - alto_total} l h S")
+            for fila_indice in range(1, len(filas)):
+                y = y0 - fila_indice * alto_fila
+                comandos.append(f"{x0} {y} m {x0 + ancho_total} {y} l S")
+            x = x0
+            for ancho in anchos[:-1]:
+                x += ancho
+                comandos.append(f"{x} {y0} m {x} {y0 - alto_total} l S")
+            for fila_indice, fila in enumerate(filas):
+                x = x0
+                y = y0 - fila_indice * alto_fila - 19
+                for celda, ancho in zip(fila, anchos):
+                    texto = str(celda).replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+                    comandos.append(f"BT /F1 10 Tf {x + 5} {y} Td ({texto}) Tj ET")
+                    x += ancho
+        contenido = "\n".join(comandos).encode("ascii")
+        objetos = [
+            b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            b"<< /Length " + str(len(contenido)).encode("ascii") + b" >>\nstream\n" + contenido + b"\nendstream",
+        ]
+        pdf = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+        offsets = [0]
+        for numero, objeto in enumerate(objetos, start=1):
+            offsets.append(len(pdf))
+            pdf.extend(f"{numero} 0 obj\n".encode("ascii") + objeto + b"\nendobj\n")
+        posicion_xref = len(pdf)
+        pdf.extend(f"xref\n0 {len(offsets)}\n0000000000 65535 f \n".encode("ascii"))
+        for offset in offsets[1:]:
+            pdf.extend(f"{offset:010d} 00000 n \n".encode("ascii"))
+        pdf.extend(f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{posicion_xref}\n%%EOF\n".encode("ascii"))
+        ruta_salida.parent.mkdir(parents=True, exist_ok=True)
+        ruta_salida.write_bytes(pdf)
+        return ruta_salida
 
     def procesar_pdf(self, ruta_pdf, mapeos, ruta_salida=None, api_key=None, grillas_visuales=None):
         """Procesa un PDF con análisis visual de OpenAI y genera un XLSX."""
-        if not api_key:
-            raise HTTPException(status_code=503, detail="OPENAI_API_KEY no está configurada")
-
         ruta_pdf = Path(ruta_pdf)
         destino = Path(ruta_salida) if ruta_salida else ruta_pdf.with_suffix(".xlsx")
         try:
             if grillas_visuales is None:
-                instrucciones = self.generar_instrucciones_visuales(ruta_pdf, api_key)
-                if not instrucciones:
-                    raise ValueError("OpenAI no detectó grillas en el PDF")
-                detectadas = self.aplicar_instrucciones_visuales(
-                    ruta_pdf, instrucciones, self.consultar_grillas(ruta_pdf)
-                )
+                detectadas = self.detectar_grillas(ruta_pdf, api_key)
             else:
-                detectadas = grillas_visuales
+                detectadas = self.combinar_grillas(
+                    grillas_visuales, self.consultar_grillas(ruta_pdf)
+                )
             if not detectadas:
-                raise ValueError("OpenAI no devolvió grillas visuales válidas")
+                raise ValueError("No se detectaron grillas en el PDF")
             grillas = [grilla.get("filas", []) for grilla in detectadas]
         except HTTPException:
             raise

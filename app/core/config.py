@@ -42,6 +42,20 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+_openai_api_key_actualizada: str | None = None
+
+
+def actualizar_openai_api_key(api_key: str) -> None:
+    """Actualiza en memoria la clave OpenAI usada por el procesamiento."""
+    global _openai_api_key_actualizada
+    _openai_api_key_actualizada = api_key
+
+
+def obtener_openai_api_key() -> str:
+    """Devuelve la clave actualizada, o la configuración inicial del entorno."""
+    if _openai_api_key_actualizada is not None:
+        return _openai_api_key_actualizada
+    return settings.OPENAI_API_KEY
 
 # El SECRET_KEY no tiene valor por defecto a propósito. Cuando lo tenía,
 # el sistema arrancaba igual con la clave de ejemplo y nadie se enteraba: los

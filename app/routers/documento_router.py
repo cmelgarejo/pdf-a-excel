@@ -6,9 +6,10 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query, HTTPException, UploadFile, File, Form, Body
 from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core.config import actualizar_openai_api_key, obtener_openai_api_key, settings
 from app.core.dependencias import usuario_actual
 from app.database import get_db
 from app.models.mapeocolumna import MapeoColumna
@@ -27,6 +28,14 @@ router = APIRouter(
 
 TIPOS_PERMITIDOS = {".pdf", ".xls", ".xlsx"}
 MIME_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+def clave_openai_actual() -> Optional[str]:
+    """Devuelve la clave actual, o None si OpenAI no está configurado."""
+    try:
+        return obtener_openai_api_key()
+    except HTTPException as error:
+        if "OPENAI_API_KEY no está configurada" in str(error.detail):
+            return None
+        raise
 
 
 def get_service(db: Session = Depends(get_db)):
@@ -118,6 +127,30 @@ def subir_archivo(
         raise
 
 
+@router.get(
+    "/demo-mapeo",
+    response_class=FileResponse,
+    summary="Descargar PDF de ejemplo con grillas para mapeo",
+    description="Genera y descarga un PDF con grillas de ventas y clientes para probar la demo de mapeo.",
+)
+def descargar_pdf_demo_mapeo():
+    """Genera y descarga un PDF de ejemplo con grillas para la demo de mapeo."""
+    nombre_demo = f"demo-grillas-mapeo-{uuid.uuid4().hex}.pdf"
+    ruta_demo = PDFService().generar_pdf_demo_grillas(directorio_subidas() / nombre_demo)
+    return FileResponse(
+        ruta_demo,
+        filename="demo-grillas-mapeo.pdf",
+        media_type="application/pdf",
+        headers={
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Demo-Grillas": "2",
+            "Access-Control-Expose-Headers": "X-Demo-Grillas",
+        },
+        background=BackgroundTask(ruta_demo.unlink, missing_ok=True),
+    )
+
+
 @router.get("/{id}/archivo")
 def descargar_archivo(id: int, service: DocumentoService = Depends(get_service)):
     documento = service.get_by_id(id)
@@ -137,16 +170,12 @@ def descargar_resultado(id: int, service: DocumentoService = Depends(get_service
 @router.post("/conector-openai")
 def configurar_conector_openai(data: dict = Body(...)):
     """Configura en memoria la clave usada por grillas y procesamiento LLM/AI; no la devuelve al cliente."""
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=422, detail="El cuerpo debe ser un objeto JSON con api_key")
     api_key = data.get("api_key")
     if not isinstance(api_key, str) or not api_key.strip():
         raise HTTPException(status_code=422, detail="La API key es obligatoria y debe ser texto no vacío")
-    clave_actualizada = api_key.strip()
-    try:
-        settings.OPENAI_API_KEY = clave_actualizada
-    except Exception as error:
-        raise HTTPException(status_code=500, detail="No se pudo actualizar la configuración de OpenAI") from error
-    if settings.OPENAI_API_KEY != clave_actualizada:
-        raise HTTPException(status_code=500, detail="No se pudo actualizar la configuración de OpenAI")
+    actualizar_openai_api_key(api_key.strip())
     return {"configurado": True}
 
 
@@ -161,18 +190,10 @@ def obtener_grillas_documento(
     if ruta_pdf.suffix.lower() != ".pdf":
         raise HTTPException(status_code=400, detail="El documento asociado no es un PDF")
 
-    # Mantener la detección centralizada en PDFService para que la respuesta
-    # incluya los encabezados normalizados, no solo el conteo de columnas.
+    # Centralizar la combinación de detecciones visuales y convencionales
+    # para que una respuesta vacía de la IA no oculte tablas del PDF.
     pdf_service = PDFService()
-    grillas = pdf_service.consultar_grillas(ruta_pdf)
-    if settings.OPENAI_API_KEY:
-        try:
-            instrucciones = pdf_service.generar_instrucciones_visuales(ruta_pdf, settings.OPENAI_API_KEY)
-            grillas = pdf_service.aplicar_instrucciones_visuales(ruta_pdf, instrucciones, grillas)
-        except Exception as error:
-            # Mantener disponible la extracción convencional si el conector o
-            # el modelo no puede analizar una página del documento.
-            grillas = pdf_service.consultar_grillas(ruta_pdf)
+    grillas = pdf_service.detectar_grillas(ruta_pdf, clave_openai_actual())
     # La respuesta incluye encabezados y filas de muestra para que el frontend
     # pueda presentar una vista previa y permitir elegir grillas y columnas.
     return grillas
@@ -199,23 +220,21 @@ def procesar_documento(
     if not mapeos:
         raise HTTPException(status_code=422, detail="No hay mapeos de columnas activos")
 
-    if not settings.OPENAI_API_KEY:
-        raise HTTPException(status_code=503, detail="OPENAI_API_KEY no está configurada")
+    # OpenAI mejora la detección visual, pero los mapeos pueden procesarse
+    # usando las grillas convencionales aunque no haya una API key configurada.
+    api_key = clave_openai_actual()
 
     ruta_salida = ruta_pdf.with_suffix(".xlsx")
     pdf_service = PDFService()
-    instrucciones = pdf_service.generar_instrucciones_visuales(
-        ruta_pdf, settings.OPENAI_API_KEY
-    )
-    grillas = pdf_service.aplicar_instrucciones_visuales(
-        ruta_pdf, instrucciones, pdf_service.consultar_grillas(ruta_pdf)
-    )
+    # Usar el flujo centralizado para que una respuesta visual vacía o fallida
+    # conserve las grillas convencionales detectadas en el PDF.
+    grillas = pdf_service.detectar_grillas(ruta_pdf, api_key)
     columnas_extraidas = [grilla.get("columnas", []) for grilla in grillas]
     resultado = pdf_service.procesar_pdf(
         ruta_pdf,
         mapeos,
         ruta_salida,
-        api_key=settings.OPENAI_API_KEY,
+        api_key=api_key,
         grillas_visuales=grillas,
     )
     ruta_resultado = Path(resultado)
